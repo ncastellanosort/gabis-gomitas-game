@@ -2,7 +2,11 @@
 // Cada nivel (src/levels/*.js) usa estas funciones para construirse.
 
 export const TILE = 16;
-export const T = { EMPTY: 0, SOLID: 1, WOOD: 2, CLOUD: 3 };
+// THOUGHT: nube de pensamiento (nivel 3). Sostiene como una nube, pero el
+// juego puede apagarla un rato (ver L.gate).
+// DOOR: puerta de la casa (nivel 2). Es sólida mientras L.doorGate() diga que
+// está cerrada (sin doorGate, siempre está cerrada).
+export const T = { EMPTY: 0, SOLID: 1, WOOD: 2, CLOUD: 3, THOUGHT: 4, DOOR: 5 };
 export const GROUND = 12; // fila donde está el suelo normal
 
 // Ruido determinista: la decoración sale igual en cada partida.
@@ -22,6 +26,7 @@ export function createBase(id, theme, cols, rows = 15) {
     return -1;
   };
 
+  const thoughtIdx = new Int16Array(cols * rows).fill(-1);
   const L = {
     id,
     theme,
@@ -32,8 +37,31 @@ export function createBase(id, theme, cols, rows = 15) {
     tiles,
     tileAt,
     // Los bordes laterales del nivel son paredes; por abajo se cae al agua.
-    isSolid: (c, r) => (c < 0 || c >= cols ? true : tileAt(c, r) === T.SOLID),
-    isOneWay: (c, r) => tileAt(c, r) === T.WOOD || tileAt(c, r) === T.CLOUD,
+    isSolid: (c, r) => {
+      if (c < 0 || c >= cols) return true;
+      const t = tileAt(c, r);
+      if (t === T.DOOR) return !L.doorGate || !!L.doorGate();
+      return t === T.SOLID;
+    },
+    // Plataformas que solo sostienen desde arriba. Las nubes de pensamiento
+    // preguntan a L.gate(índice) si están encendidas (sin gate, siempre lo están).
+    isOneWay: (c, r) => {
+      const t = tileAt(c, r);
+      if (t === T.THOUGHT) return !L.gate || L.gate(thoughtIdx[r * cols + c]);
+      return t === T.WOOD || t === T.CLOUD;
+    },
+    thoughts: [],
+    gate: null,
+    // Nivel 2 (caso de Pipu). Vacíos en los demás niveles.
+    doorGate: null, // () => true mientras la puerta esté cerrada
+    door: null, // { col, r0, r1, x, y }
+    stations: [], // [{ id, type, x, y, surface? }]
+    interiors: [], // [{ x0, x1 }] px: dentro de la casa
+    rooms: [], // [{ name, x0, x1 }] px
+    rain: null, // { x0, x1 } px
+    uvMarks: [], // [{ x, y, type }]
+    acts: [], // [{ x, act }]
+    furniture: [], // [{ type, x, y }] solo visual
     waterY: 13 * TILE + 4,
     start: { x: 0, y: 0 },
     gomitas: [],
@@ -57,6 +85,15 @@ export function createBase(id, theme, cols, rows = 15) {
     },
     plat(c0, c1, r, t = T.WOOD) {
       for (let c = c0; c <= c1; c++) set(c, r, t);
+    },
+    // Nube de pensamiento: line es el índice de la frase que dice ella al pisarla.
+    thought(c0, c1, r, line) {
+      const i = L.thoughts.length;
+      L.thoughts.push({ c0, c1, r, line, x: ((c0 + c1 + 1) * TILE) / 2, y: r * TILE });
+      for (let c = c0; c <= c1; c++) {
+        set(c, r, T.THOUGHT);
+        thoughtIdx[r * cols + c] = i;
+      }
     },
     // Corazoncitos: lista de [columna, fila]
     hearts(list) {
@@ -83,8 +120,10 @@ export function createBase(id, theme, cols, rows = 15) {
       L.springs.forEach((s) => busy.add(Math.floor(s.x / TILE)));
       L.npcSpots.forEach((s) => busy.add(Math.floor(s.x / TILE)));
       L.decor.forEach((d) => d.type !== 'tree' && d.type !== 'bush' && busy.add(Math.floor(d.x / TILE)));
+      // Dentro de la casa no hay flores ni pasto.
+      const inside = (x) => L.interiors.some((i) => x >= i.x0 && x < i.x1);
       for (let c = 1; c < cols - 1; c++) {
-        if (busy.has(c)) continue;
+        if (busy.has(c) || inside(c * TILE + 8)) continue;
         const r = surfaceRow(c);
         if (r <= 0) continue;
         const n = hash2(c, 3);
