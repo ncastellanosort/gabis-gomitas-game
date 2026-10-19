@@ -53,14 +53,15 @@ export function search(level, physics, from, isGoal, { minX = -Infinity, maxX = 
 
 export const touches = (g) => (p) => Math.abs(p.x - g.x) < 12 && Math.abs(p.y - HEIGHT / 2 - g.y) < 17;
 
-// Ruta por una lista de objetivos { name, x, test } en orden.
+// Ruta por una lista de objetivos { name, x, test, physics? } en orden.
+// Cada tramo puede usar su propia física (en el nivel 3 cambia con cada pedacito).
 export function solveTargets(level, physics, targets) {
   const p = new Player(level, physics);
   let state = snap(p);
   const legs = [];
   for (const t of targets) {
     const x0 = state[0];
-    const res = search(level, physics, state, t.test, { minX: Math.min(x0, t.x) - 260, maxX: Math.max(x0, t.x) + 260 });
+    const res = search(level, t.physics || physics, state, t.test, { minX: Math.min(x0, t.x) - 260, maxX: Math.max(x0, t.x) + 260 });
     if (!res) return { ok: false, failed: t.name, legs };
     legs.push({ name: t.name, inputs: res.inputs, explored: res.explored });
     state = res.end;
