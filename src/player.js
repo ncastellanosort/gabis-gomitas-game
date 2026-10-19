@@ -92,9 +92,8 @@ export class Player {
       const r = Math.floor(ny / TILE);
       let landed = false;
       for (let c = c0; c <= c1; c++) {
-        const t = lvl.tileAt(c, r);
         // Las plataformas flotantes solo sostienen si se llega desde arriba.
-        if (t === T.SOLID || ((t === T.WOOD || t === T.CLOUD) && prevY <= r * TILE + 0.01)) landed = true;
+        if (lvl.tileAt(c, r) === T.SOLID || (lvl.isOneWay(c, r) && prevY <= r * TILE + 0.01)) landed = true;
       }
       if (landed) {
         if (!this.onGround) {
@@ -136,9 +135,10 @@ export class Player {
     // --- Último punto seguro (para reaparecer si cae al agua) ---
     if (this.onGround && !nearSpring) {
       const r = Math.floor(this.y / TILE);
+      // Las nubes de pensamiento desaparecen: no sirven para reaparecer.
       const sup = (x) => {
         const t = lvl.tileAt(Math.floor(x / TILE), r);
-        return t !== T.EMPTY;
+        return t !== T.EMPTY && t !== T.THOUGHT;
       };
       if (sup(this.x - HALF_W - 3) && sup(this.x + HALF_W + 3)) {
         this.safeX = this.x;
