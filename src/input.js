@@ -12,7 +12,7 @@ export class Input {
     this.touch = new Map(); // pointerId -> acción
     this.enabled = false; // solo se capturan teclas durante la partida
     this.listeners = [];
-    this.onAction = () => {}; // teclas sueltas: pause, mute
+    this.onAction = () => {}; // teclas sueltas: pause, mute, notes, uv, examine
 
     this.on(window, 'keydown', (e) => {
       const action = KEYS[e.code];
@@ -22,7 +22,9 @@ export class Input {
       } else if (!e.repeat) {
         if (e.code === 'KeyP' || e.code === 'Escape') this.onAction('pause');
         else if (e.code === 'KeyM') this.onAction('mute');
-        else if (e.code === 'KeyL' || e.code === 'KeyE') this.onAction('notes');
+        else if (e.code === 'KeyL') this.onAction('notes');
+        else if (e.code === 'KeyU') this.onAction('uv');
+        else if (e.code === 'KeyE') this.onAction('examine');
       }
     });
     this.on(window, 'keyup', (e) => {

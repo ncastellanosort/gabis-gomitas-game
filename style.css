@@ -368,43 +368,7 @@ body {
 /* ---------- Libreta de la detective ---------- */
 .btn.small { font-size: max(11px, calc(var(--u) * 2)); padding: calc(var(--u) * 0.7) calc(var(--u) * 1.4); min-width: 0; box-shadow: 0 calc(var(--u) * 0.5) 0 var(--pink-dark), 0 calc(var(--u) * 0.5) 0 max(2px, calc(var(--u) * 0.45)) var(--ink); }
 .icon-btn.notes.ready { background: var(--yellow); animation: pulse 0.7s steps(2) infinite; }
-.notes-card {
-  width: min(97%, calc(var(--u) * 104));
-  max-height: 97%;
-  gap: calc(var(--u) * 0.7);
-  padding: calc(var(--u) * 1) calc(var(--u) * 2) calc(var(--u) * 1.8);
-  background: #fff7ea repeating-linear-gradient(transparent 0 calc(var(--u) * 3.4), rgba(59, 34, 68, 0.07) 0 calc(var(--u) * 3.6));
-}
-.notes-card h2 { font-size: max(13px, calc(var(--u) * 2.6)); }
-.notes-cols { display: flex; gap: calc(var(--u) * 2.4); width: 100%; min-height: 0; text-align: left; align-items: stretch; }
 .scrolly { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
-#clue-list { flex: 1 1 46%; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 0.9); }
-#clue-list li { display: flex; align-items: center; gap: calc(var(--u) * 1.2); opacity: 0.5; }
-#clue-list li.found { opacity: 1; }
-#clue-list canvas { flex: none; width: calc(var(--u) * 4.4); height: calc(var(--u) * 4.4); image-rendering: pixelated; }
-#clue-list b, .suspect b { display: block; font-size: max(11px, calc(var(--u) * 2.1)); color: var(--pink-dark); }
-#clue-list span, .suspect span, .suspect i { display: block; font-size: max(10px, calc(var(--u) * 1.7)); font-weight: 400; line-height: 1.2; }
-.suspects { flex: 1 1 54%; }
-.suspects h3 { margin: 0 0 calc(var(--u) * 0.8); font-size: max(11px, calc(var(--u) * 2)); letter-spacing: 0.15em; color: #7a4b8a; }
-#suspect-list { display: flex; flex-direction: column; gap: calc(var(--u) * 0.9); }
-.suspect {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--u) * 1.2);
-  padding: calc(var(--u) * 0.5) calc(var(--u) * 1.2) calc(var(--u) * 0.9) calc(var(--u) * 0.8);
-  background: #fff;
-  border: max(2px, calc(var(--u) * 0.3)) solid var(--ink);
-}
-.suspect > div { flex: 1 1 auto; min-width: 0; }
-.suspect .btn { flex: none; }
-.notes-card > .btn { font-size: max(12px, calc(var(--u) * 2.4)); padding: calc(var(--u) * 0.9) calc(var(--u) * 4); min-width: 0; }
-.suspect canvas { flex: none; width: calc(var(--u) * 5.4); height: calc(var(--u) * 5.4); image-rendering: pixelated; background: #e6ecff; }
-.suspect canvas.unknown { background: #3b2244 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffd23f' d='M3 2h3v1h1v2H6v1H5v1H4V5h1V4h1V3H3zM4 7h1v1H4z'/%3E%3C/svg%3E") center / 80% no-repeat; }
-.suspect i { font-style: normal; color: #7a4b8a; }
-.suspect.mystery, .suspect.arya { background: #fff3c4; animation: screen-in 0.3s steps(4); }
-#notes-msg { margin: 0; min-height: 1.3em; font-size: max(11px, calc(var(--u) * 2.1)); color: #c2337a; }
-#notes-msg.shake { animation: shake 0.35s steps(6); }
-@keyframes shake { 20% { transform: translateX(calc(var(--u) * -1)); } 60% { transform: translateX(calc(var(--u) * 1)); } }
 .bubble.arya { background: #fff1dc; }
 .bubble.arya::after { background: #fff1dc; }
 .bubble.chif { background: #ffe6d2; }
@@ -413,9 +377,93 @@ body {
 .bubble.carino::after { background: #e3f1ff; }
 .bubble.tiana { background: #f6eedc; }
 .bubble.tiana::after { background: #f6eedc; }
+/* Controles a la vista: abajo a la izquierda con teclado, arriba en el teléfono */
+.hud-col { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 0.8); min-width: 0; }
+.keys {
+  position: absolute;
+  left: max(calc(var(--u) * 1.2), env(safe-area-inset-left));
+  bottom: calc(var(--u) * 1.2);
+  max-width: 38%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 0.4) calc(var(--u) * 1.4);
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 1.2);
+  font-size: max(10px, calc(var(--u) * 1.6));
+  font-weight: 400;
+  background: rgba(255, 247, 234, 0.82);
+  box-shadow: none;
+}
+.keys span { white-space: nowrap; }
+.keys kbd {
+  font: inherit;
+  font-weight: 700;
+  padding: 0 calc(var(--u) * 0.5);
+  background: #fff;
+  border: max(1px, calc(var(--u) * 0.25)) solid var(--ink);
+  border-bottom-width: max(2px, calc(var(--u) * 0.45));
+}
+body.touch .keys { position: static; max-width: min(100%, calc(var(--u) * 62)); font-size: max(9px, calc(var(--u) * 1.5)); }
+body.touch .keys span { white-space: normal; line-height: 1.4; }
+
+/* Linterna UV y EXAMINAR (nivel 2) */
+.icon-btn.uv span { font-size: max(10px, calc(var(--u) * 1.7)); letter-spacing: 0.04em; color: var(--ink); }
+.icon-btn.uv.on { background: #8a4dff; box-shadow: 0 0 calc(var(--u) * 1.4) #b88aff, 0 calc(var(--u) * 0.5) 0 rgba(59, 34, 68, 0.45); }
+.icon-btn.uv.on span { color: #fff; }
+.btn.examine {
+  position: absolute;
+  left: 50%;
+  bottom: max(calc(var(--u) * 2), env(safe-area-inset-bottom));
+  z-index: 6;
+  min-height: 44px;
+  font-size: max(13px, calc(var(--u) * 2.6));
+  padding: calc(var(--u) * 1) calc(var(--u) * 3);
+  background: var(--yellow);
+  color: var(--ink);
+  text-shadow: none;
+  box-shadow: 0 calc(var(--u) * 0.8) 0 #c99a00, 0 calc(var(--u) * 0.8) 0 max(2px, calc(var(--u) * 0.45)) var(--ink);
+  transform: translateX(-50%);
+  animation: examine-in 0.25s steps(4);
+}
+.btn.examine:active { transform: translateX(-50%) translateY(calc(var(--u) * 0.6)); }
+@keyframes examine-in { from { opacity: 0; transform: translateX(-50%) translateY(calc(var(--u) * 2)); } }
+body:not(.state-playing) .btn.examine { display: none; }
+#toast { white-space: pre-line; }
+
+/* ---------- Nivel 3 · Un tiempo para mí ---------- */
+.btn.calm { background: #4f9fc4; box-shadow: 0 calc(var(--u) * 0.8) 0 #2f6f8f, 0 calc(var(--u) * 0.8) 0 max(2px, calc(var(--u) * 0.45)) var(--ink); text-shadow: 0 max(1px, calc(var(--u) * 0.3)) 0 #2f6f8f; }
+.btn.calm:active { box-shadow: 0 calc(var(--u) * 0.2) 0 #2f6f8f, 0 calc(var(--u) * 0.2) 0 max(2px, calc(var(--u) * 0.45)) var(--ink); }
+/* Gotitas de color en vez de corazoncitos */
+body[data-level="tiempo"] .pix-heart {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23b06cff' d='M2 0h1v1h1v2h1v2H4v1H1V5H0V3h1V1h1z'/%3E%3Cpath fill='%23e3ccff' d='M1 3h1v2H1z'/%3E%3C/svg%3E");
+}
+body[data-level="tiempo"] .hud-row.mood { color: #2f6f8f; }
+/* Primer plano con su reflejo: fondo de agua */
+body[data-level="tiempo"] #closeup { background: radial-gradient(circle at 50% 36%, rgba(120, 170, 210, 0.85), rgba(16, 34, 60, 0.95) 62%); }
+#cu-face.reflect { filter: saturate(0.7) brightness(1.15) drop-shadow(0 calc(var(--u) * 1) 0 rgba(10, 30, 60, 0.6)); opacity: 0.88; }
+body[data-level="tiempo"] #bigtext span:nth-child(3n) { color: #ffd07a; }
+body[data-level="tiempo"] #bigtext span:nth-child(3n + 1) { color: #ff9fb8; }
+body[data-level="tiempo"] #bigtext span:nth-child(3n + 2) { color: #8fd3ff; }
+
+/* La carta */
+#screen-letter { z-index: 8; }
+.card.letter {
+  width: min(94%, calc(var(--u) * 80));
+  max-height: 94%;
+  gap: calc(var(--u) * 1.2);
+  padding: calc(var(--u) * 2.4) calc(var(--u) * 3.6) calc(var(--u) * 2.6);
+  text-align: left;
+  align-items: stretch;
+  background: #fffaf0 repeating-linear-gradient(transparent 0 calc(var(--u) * 3.4), rgba(79, 159, 196, 0.12) 0 calc(var(--u) * 3.6));
+  animation: letter-open 0.6s steps(6);
+}
+@keyframes letter-open { from { transform: scaleY(0.1); opacity: 0; } }
+.letter-to { margin: 0; font-size: max(13px, calc(var(--u) * 2.7)); color: var(--pink-dark); }
+.letter-body p { margin: 0 0 calc(var(--u) * 1.2); font-size: max(12px, calc(var(--u) * 2.3)); font-weight: 400; line-height: 1.45; }
+.letter-sign { margin: 0; text-align: right; font-size: max(12px, calc(var(--u) * 2.4)); color: var(--pink-dark); }
+.letter-sign:empty { display: none; }
+.card.letter .btn { align-self: center; min-width: 0; font-size: max(12px, calc(var(--u) * 2.4)); padding: calc(var(--u) * 1) calc(var(--u) * 3); }
 @media (orientation: portrait) {
-  .notes-cols { flex-direction: column; overflow-y: auto; touch-action: pan-y; }
-  #clue-list, .suspects { flex: none; width: 100%; }
+  .lv-name { white-space: normal; }
 }
 
 #fade {

@@ -3,17 +3,22 @@
 import { CONFIG } from './config.js';
 import { createGomitasLevel } from './levels/gomitas.js';
 import { createPipuLevel } from './levels/pipu.js';
+import { createTiempoLevel } from './levels/tiempo.js';
 import { createMenuLevel } from './levels/menu.js';
 import { Game, STEP } from './game.js';
 import { Renderer } from './renderer.js';
 import { AudioKit } from './audio.js';
 import { Input } from './input.js';
+import { EVIDENCE_IDS } from './case/caso.js';
+import { createLibreta } from './case/ui-libreta.js';
+import { createEscenas } from './case/ui-escenas.js';
 
 const $ = (id) => document.getElementById(id);
 const TX = CONFIG.texts;
 
 const PT = TX.pipu;
-const levels = { menu: createMenuLevel(), gomitas: createGomitasLevel(), pipu: createPipuLevel() };
+const TT = TX.tiempo;
+const levels = { menu: createMenuLevel(), gomitas: createGomitasLevel(), pipu: createPipuLevel(), tiempo: createTiempoLevel() };
 const stage = $('stage');
 const canvas = $('game');
 const renderer = new Renderer(canvas, levels.menu, CONFIG);
@@ -24,11 +29,16 @@ let game = new Game(CONFIG, levels.menu, onGameEvent);
 let level = levels.menu;
 
 let paused = false;
-let notesOpen = false;
 let talkOpen = false; // primer plano de quien habla
 let talkAt = 0;
-let aryaRevealed = false;
+let trialToast = false; // ya se avisó de que se puede pedir audiencia
 let busy = false; // transición en curso
+
+// Interfaz del caso (nivel 2): la libreta y las escenas (interrogatorio, lab, juicio...).
+const caseDeps = { root: $('case-ui'), sprites: renderer.S, sfx: (n) => audio.sfx(n), texts: PT };
+const libreta = createLibreta(caseDeps);
+const escenas = createEscenas(caseDeps);
+const caseOpen = () => libreta.isOpen() || escenas.isOpen();
 let view = { scale: 1, css: 1, left: 0, top: 0 };
 
 // ------------------------------------------------------------
@@ -53,21 +63,33 @@ document.querySelectorAll('.btn.level').forEach((b) => {
 });
 $('btn-menu').textContent = TX.menu;
 $('btn-menu2').textContent = TX.menu;
-$('notes-title').textContent = PT.notesTitle;
-$('suspects-title').textContent = PT.suspectsTitle;
-$('btn-notes-close').textContent = PT.close;
+$('btn-examine').textContent = PT.hud.examine;
+$('btn-uv').setAttribute('aria-label', PT.hud.uvHint);
 $('rotate-hint').textContent = TX.rotateHint;
 $('btn-resume').textContent = TX.resume;
 $('btn-restart2').textContent = TX.restart;
 $('btn-replay').textContent = TX.replay;
+$('btn-stay').textContent = TT.stay;
+$('btn-letter').textContent = TT.letter.button;
+$('letter-to').textContent = TT.letter.to;
+$('letter-closing').textContent = TT.letter.closing || '';
+$('letter-sign').textContent = TT.letter.sign;
+$('letter-body').textContent = '';
+for (const p of TT.letter.body) {
+  const el = document.createElement('p');
+  el.textContent = p;
+  $('letter-body').append(el);
+}
 
 // Gomitas del logo y casillas del HUD
 // Iconos del logo: una gomita (nivel 1) y Pipu (nivel 2)
 document.querySelectorAll('.logo-icon').forEach((c, i) => icon(c, i ? renderer.S.pipu.awake : renderer.S.gomitas[0]));
 let slots = [];
+// Nivel 2: una casilla por evidencia distinta del mapa (los 4 pedazos de foto comparten una).
+const slotKinds = () => EVIDENCE_IDS.filter((id) => game.clues.some((c) => c.kind === id));
 function buildSlots() {
   $('slots').textContent = '';
-  slots = Array.from({ length: game.total }, () => {
+  slots = Array.from({ length: game.mode === 'pipu' ? slotKinds().length : game.total }, () => {
     const c = document.createElement('canvas');
     c.width = 12;
     c.height = 14;
@@ -89,15 +111,19 @@ input.bindPad($('pad-move'));
 input.bindPad($('pad-jump'));
 input.onAction = (a) => {
   if (talkOpen) return; // el primer plano se cierra con Enter o un toque
-  if (a === 'pause') { if (notesOpen) closeNotes(); else togglePause(); }
-  else if (a === 'mute') toggleSound();
-  else if (a === 'notes') { if (notesOpen) closeNotes(); else openNotes(); }
+  if (a === 'mute') toggleSound();
+  else if (caseOpen()) { if (a === 'notes' && libreta.isOpen()) libreta.close(); } // la libreta y las escenas se cierran solas con Escape
+  else if (a === 'pause') togglePause();
+  else if (a === 'notes') openNotes();
+  else if (a === 'uv' && !paused && !busy) game.toggleUv();
+  else if (a === 'examine' && !paused && !busy) game.examine();
 };
 function enableTouchUI() {
   if (document.body.classList.contains('touch')) return;
   document.body.classList.add('touch');
   $('touch').hidden = false;
   $('hint').textContent = TX.hintTouch;
+  buildKeys();
   resize();
 }
 $('hint').textContent = TX.hintKeyboard;
@@ -152,26 +178,40 @@ if ('ResizeObserver' in window) new ResizeObserver(resize).observe(stage);
 function drawPortrait() {
   const c = $('portrait');
   const x = c.getContext('2d');
+  const her = renderer.S.her;
   x.clearRect(0, 0, 16, 14);
-  x.drawImage(renderer.S.her.head.c, 0, 0);
-  x.drawImage(renderer.S.her.faces[game.mood].c, 5, 6);
+  x.drawImage(her.head.c, 0, 0);
+  x.drawImage((game.mode === 'tiempo' ? her.facesTiempo : her.faces)[game.mood].c, 5, 6);
+}
+
+// Texto bajo el contador del nivel 2: avanza con las evidencias y avisa cuando ya hay teoría.
+function casePhase() {
+  const P = PT.phases;
+  if (game.canAccuse) return P[P.length - 1];
+  if (game.count === 0) return P[0];
+  if (game.count === game.total) return P[P.length - 2];
+  return P[1 + Math.floor((game.count / game.total) * (P.length - 3))];
 }
 
 function updateHud(pop) {
   const S = renderer.S;
   const pipu = game.mode === 'pipu';
+  const calm = game.mode === 'tiempo';
+  const kinds = pipu ? slotKinds() : null;
   slots.forEach((c, i) => {
-    const item = pipu ? game.clues[i] : game.gomitas[i];
+    const item = pipu ? { kind: kinds[i], collected: game.clues.some((x) => x.kind === kinds[i] && x.collected) } : game.gomitas[i];
     const got = item.collected;
     if (pipu) icon(c, (got ? S.clues : S.clueGhost)[item.kind]);
+    else if (calm) icon(c, (got ? S.pieces : S.pieceGhost)[item.kind]);
     else icon(c, got ? S.gomitas[item.color] : S.gomitaGhost);
     if (!got) c.classList.remove('got');
     else if (!c.classList.contains('got')) c.classList.add('got');
   });
-  $('gomitas-text').textContent = `${pipu ? PT.cluesLabel : TX.gomitasLabel}: ${game.count} / ${game.total}`;
-  $('mood-text').textContent = pipu ? PT.phases[Math.min(game.count, PT.phases.length - 1)] : TX.moods[game.mood];
-  if (pipu && game.count === game.total && !game.canAccuse) $('mood-text').textContent = PT.findShadow;
+  $('gomitas-text').textContent = `${pipu ? PT.hud.evidence : calm ? TT.piecesLabel : TX.gomitasLabel}: ${game.count} / ${game.total}`;
+  $('mood-text').textContent = pipu ? casePhase() : (calm ? TT.moods : TX.moods)[game.mood];
   $('btn-notes').classList.toggle('ready', game.canAccuse);
+  $('btn-uv').classList.toggle('on', !!game.uv);
+  $('btn-uv').setAttribute('aria-pressed', game.uv ? 'true' : 'false');
   $('hearts-text').textContent = `${game.heartCount}`;
   drawPortrait();
   if (pop) {
@@ -182,31 +222,63 @@ function updateHud(pop) {
   }
 }
 
+// Controles a la vista: abajo a la izquierda con teclado; en el teléfono, arriba
+// debajo del contador, con lo que hace cada botón.
+function buildKeys() {
+  const box = $('keys');
+  box.textContent = '';
+  const C = document.body.classList.contains('touch') ? TX.controlsTouch : TX.controls;
+  const list = [...C.common, ...(game.mode === 'pipu' ? C.pipu : [])];
+  for (const [key, what] of list) {
+    const item = document.createElement('span');
+    const k = document.createElement('kbd');
+    k.textContent = key;
+    item.append(k, ` ${what}`);
+    box.append(item);
+  }
+}
+
 // Avisos (uno tras otro)
 const toasts = [];
 let toastTimer = null;
-function toast(text) {
-  toasts.push(text);
+let toastKey = null;
+// key: los avisos con la misma clave se reemplazan (p. ej. prender y apagar la UV).
+function toast(text, key = null) {
+  if (key) {
+    for (let i = toasts.length - 1; i >= 0; i--) if (toasts[i].key === key) toasts.splice(i, 1);
+    if (toastTimer && toastKey === key) {
+      $('toast').textContent = text;
+      return;
+    }
+  }
+  toasts.push({ text, key });
   if (!toastTimer) nextToast();
 }
 function nextToast() {
   const el = $('toast');
-  const text = toasts.shift();
-  if (!text) {
+  const next = toasts.shift();
+  if (!next) {
     el.hidden = true;
     toastTimer = null;
+    toastKey = null;
     return;
   }
   el.hidden = true;
   void el.offsetWidth;
-  el.textContent = text;
+  el.textContent = next.text;
+  // En el teléfono los controles están arriba: el aviso sale debajo de ellos.
+  const keys = $('keys');
+  const under = document.body.classList.contains('touch') && !$('hud').hidden && keys.offsetHeight;
+  el.style.top = under ? `${Math.round(keys.getBoundingClientRect().bottom - stage.getBoundingClientRect().top + 8)}px` : '';
   el.hidden = false;
+  toastKey = next.key;
   toastTimer = setTimeout(nextToast, 2300);
 }
 function clearToasts() {
   toasts.length = 0;
   clearTimeout(toastTimer);
   toastTimer = null;
+  toastKey = null;
   $('toast').hidden = true;
 }
 
@@ -281,12 +353,20 @@ function openCloseup(who) {
   const cv = $('cu-face');
   const x = cv.getContext('2d');
   x.clearRect(0, 0, 20, 20);
+  cv.classList.toggle('reflect', who === 'reflejo');
   if (who === 'him') {
     x.drawImage(S.him.torso.hold.c, 2, 12);
     x.drawImage(S.him.head.c, 2, 4);
     x.drawImage(S.him.faces.nervous.c, 6, 9);
+  } else if (who === 'her' || who === 'reflejo') {
+    // Su reflejo es ella misma, al revés y siempre en paz.
+    const r = who === 'reflejo';
+    const k = r ? 'f' : 'c';
+    x.drawImage(S.her.torso.idle[k], 2, 15);
+    x.drawImage(S.her.head[k], 2, 3);
+    x.drawImage(S.her.facesTiempo[r ? 5 : game.mood][k], r ? 5 : 7, 9);
   } else icon(cv, S[who]);
-  $('cu-name').textContent = PT.suspects[who === 'him' ? 'nico' : who].name;
+  $('cu-name').textContent = TT.names[who] || PT.suspects[who === 'him' ? 'nico' : who].name;
   $('cu-text').textContent = b.text;
   $('cu-next').textContent = PT.next;
   paused = true;
@@ -309,6 +389,8 @@ function closeCloseup() {
   input.clear();
   last = performance.now();
   setBodyState();
+  // Conversación de varias líneas (el reflejo del nivel 3): abre la siguiente.
+  if (game.dialog) game.advanceDialog();
 }
 $('closeup').addEventListener('click', closeCloseup);
 window.addEventListener('keydown', (e) => {
@@ -320,130 +402,78 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ------------------------------------------------------------
-// Libreta de la detective: pistas, sospechosos y acusación
+// Caso (nivel 2): libreta, escenas y juicio. Mientras alguna está abierta el
+// juego queda en pausa; al cerrarse, sigue donde iba.
 // ------------------------------------------------------------
-function renderNotes() {
-  const S = renderer.S;
-  const list = $('clue-list');
-  list.textContent = '';
-  for (const c of game.clues) {
-    const li = document.createElement('li');
-    li.className = c.collected ? 'found' : '';
-    const cv = document.createElement('canvas');
-    cv.width = 12;
-    cv.height = 12;
-    icon(cv, (c.collected ? S.clues : S.clueGhost)[c.kind]);
-    const t = c.collected ? PT.clues[c.kind] : { name: PT.unknownClue, note: PT.unknownNote };
-    const txt = document.createElement('div');
-    txt.innerHTML = '<b></b><span></span>';
-    txt.firstChild.textContent = t.name;
-    txt.lastChild.textContent = t.note;
-    li.append(cv, txt);
-    list.append(li);
-  }
-  const box = $('suspect-list');
-  box.textContent = '';
-  const all = game.canAccuse;
-  const cards = ['chif', 'tiana', 'nico', 'carino'];
-  // Con todas las pistas aparece arriba la tarjeta misteriosa (el giro).
-  if (all) cards.unshift(aryaRevealed ? 'arya' : 'mystery');
-  for (const id of cards) {
-    const card = document.createElement('div');
-    card.className = `suspect ${id}`;
-    const cv = document.createElement('canvas');
-    cv.width = 18;
-    cv.height = 18;
-    if (id === 'arya') icon(cv, S.arya.sit);
-    else if (id === 'nico') {
-      // Hasta que da la cara, en la libreta solo es "la sombra".
-      const x = cv.getContext('2d');
-      x.drawImage((game.nico.spoken ? S.him : S.shadow).head.c, 1, 4);
-      if (game.nico.spoken) x.drawImage(S.him.faces.happy.c, 5, 9);
-      else { x.fillStyle = '#ffffff'; x.fillRect(6, 10, 2, 2); x.fillRect(11, 10, 2, 2); }
-    }
-    else if (id !== 'mystery') icon(cv, S[id]);
-    const info = document.createElement('div');
-    info.innerHTML = '<b></b><i></i><span></span>';
-    const btn = document.createElement('button');
-    btn.className = 'btn small';
-    if (id === 'mystery') {
-      cv.classList.add('unknown');
-      info.children[0].textContent = PT.mystery;
-      info.children[1].textContent = PT.mysteryKind;
-      btn.textContent = PT.revealBtn;
-      btn.dataset.reveal = '1';
-    } else {
-      const known = id === 'nico' ? game.nico.spoken : id === 'arya' || game.suspects[id].spoken;
-      const who = PT.suspects[id === 'nico' && !known ? 'shadow' : id];
-      info.children[0].textContent = who.name;
-      info.children[1].textContent = who.kind;
-      if (id !== 'arya') info.children[2].textContent = known ? `«${PT.alibi[id]}»` : id === 'nico' ? PT.shadowNote : PT.notAsked;
-      btn.textContent = PT.accuse;
-      btn.dataset.accuse = id;
-    }
-    card.append(cv, info, btn);
-    box.append(card);
-  }
-  box.parentElement.scrollTop = 0;
+function openCase(open) {
+  if (game.mode !== 'pipu' || game.state !== 'playing' || paused || busy || talkOpen) return;
+  paused = true;
+  input.clear();
+  updateExamine(true);
+  open();
+  setBodyState();
+}
+
+function resumeCase() {
+  if (caseOpen() || busy) return;
+  paused = false;
+  input.clear();
+  last = performance.now();
+  updateHud(false);
+  setBodyState();
 }
 
 function openNotes() {
-  if (game.mode !== 'pipu' || game.state !== 'playing' || paused || busy) return;
-  paused = true;
-  notesOpen = true;
-  input.clear();
-  audio.sfx('page');
-  $('notes-msg').textContent = '';
-  renderNotes();
-  $('screen-notes').hidden = false;
-  $('btn-notes-close').focus({ preventScroll: true });
-  setBodyState();
+  openCase(() => libreta.open(game.case, { onClose: resumeCase, onRequestTrial: openTrial }));
 }
 
-function closeNotes() {
-  if (!notesOpen) return;
-  notesOpen = false;
-  paused = false;
-  $('screen-notes').hidden = true;
-  last = performance.now();
-  document.activeElement?.blur?.();
-  setBodyState();
+// SOLICITAR AUDIENCIA: la libreta se cierra (el juego sigue en pausa) y empieza el juicio.
+function openTrial() {
+  audio.playMusic('trial');
+  escenas.trial(game.case, {
+    onWon,
+    onClose: () => {
+      audio.playMusic('mystery'); // se salió a medias: el caso sigue
+      resumeCase();
+    },
+  });
 }
 
-$('suspect-list').addEventListener('click', (e) => {
-  const btn = e.target.closest('button');
-  if (!btn || busy) return;
-  const msg = $('notes-msg');
-  if (btn.dataset.reveal) {
-    aryaRevealed = true;
-    audio.sfx('reveal');
-    renderNotes();
-    msg.textContent = PT.aryaRevealed;
-    return;
-  }
-  const who = btn.dataset.accuse;
-  const res = game.accuse(who);
-  msg.textContent = res.text;
-  msg.classList.remove('shake');
-  if (!res.ok) {
-    audio.sfx('wrong');
-    void msg.offsetWidth;
-    msg.classList.add('shake');
-    return;
-  }
-  // ¡Culpable! Corte a la camita de Arya.
+// Juicio ganado: orden de allanamiento → corte a la camita de Arya.
+function onWon() {
   busy = true;
-  audio.sfx('celebrate');
-  setTimeout(() => $('fade').classList.add('on'), 900);
+  setTimeout(() => $('fade').classList.add('on'), 200);
   setTimeout(() => {
     busy = false;
-    closeNotes();
+    paused = false;
+    last = performance.now();
     game.startCaseEnding();
+    setBodyState();
     $('fade').classList.remove('on');
-  }, 1250);
-});
+  }, 550);
+}
+
+const SCENES = {
+  door: () => escenas.door(game.case, { onClose: resumeCase }),
+  safe: () => escenas.safe(game.case, { onClose: resumeCase }),
+  lab: () => escenas.lab(game.case, { onClose: resumeCase }),
+};
+function openStation({ type, surface }) {
+  openCase(() => (type === 'print' ? escenas.prints(game.case, surface, { onClose: resumeCase }) : SCENES[type]()));
+}
+
+// El botón EXAMINAR solo se ve junto a una estación.
+let examineShown = false;
+function updateExamine(force) {
+  const show = !!game.nearStation && game.state === 'playing' && !paused;
+  if (show === examineShown && !force) return;
+  examineShown = show;
+  $('btn-examine').hidden = !show;
+}
+
 $('btn-notes').addEventListener('click', openNotes);
-$('btn-notes-close').addEventListener('click', closeNotes);
+$('btn-uv').addEventListener('click', () => { if (!paused && !busy) game.toggleUv(); });
+$('btn-examine').addEventListener('click', () => { if (!paused && !busy) game.examine(); });
 
 // ------------------------------------------------------------
 // Lo que pasa en el juego → sonido e interfaz
@@ -456,25 +486,43 @@ function onGameEvent(name, data) {
       break;
     case 'jump': case 'land': case 'spring': case 'splash': case 'respawn': case 'poof': case 'bark': case 'burp': case 'reveal':
       audio.sfx(name);
+      if (name === 'reveal') { maybeTrialToast(); updateHud(false); } // la sombra da la cara
       break;
     case 'sting':
       audio.sfx('sting');
       break;
     case 'paper':
       audio.sfx('page');
+      if (data?.readable && data.note === 2) toast(PT.uv.revealed);
       break;
     case 'clue':
       audio.sfx('clue');
+      setTimeout(() => audio.sfx('placa'), 220);
+      if (data.text) toast(data.text);
       updateHud(true);
       break;
-    case 'needShadow':
-      toast(PT.findShadow);
+    case 'witness':
+      openCase(() => escenas.interrogate(game.case, data.who, { onClose: resumeCase }));
+      break;
+    case 'station':
+      openStation(data);
+      break;
+    case 'uv':
+      audio.sfx('uv');
+      toast(data.on ? PT.uv.on : PT.uv.off, 'uv');
       updateHud(false);
       break;
-    case 'allClues':
+    case 'act': {
+      const a = PT.acts[data.act - 1];
+      if (a) toast(`${a.title}\n${a.sub}`);
+      break;
+    }
+    case 'case:doorOpen': case 'case:safeOpen': case 'case:evidence': case 'case:caseWrong':
       updateHud(false);
-      setTimeout(() => audio.sfx('celebrate'), 450);
-      toast(PT.allClues);
+      break;
+    case 'case:theorySolved':
+      maybeTrialToast();
+      updateHud(false);
       break;
     case 'heart':
       audio.sfx('heart');
@@ -488,6 +536,25 @@ function onGameEvent(name, data) {
       setTimeout(() => audio.sfx('celebrate'), 450);
       toast(TX.allGomitas);
       break;
+    case 'piece':
+      audio.sfx('piece');
+      audio.setLayer(data.count); // la música va sumando instrumentos
+      updateHud(true);
+      break;
+    case 'allPieces':
+      toast(TT.allPieces);
+      break;
+    case 'thought': case 'mirror':
+      audio.sfx(name);
+      break;
+    case 'letter':
+      // La carta: se abre sola en el mirador y se guarda con el botón.
+      audio.sfx('page');
+      $('bigtext').textContent = '';
+      $('screen-letter').hidden = false;
+      $('screen-letter').querySelector('.letter').scrollTop = 0;
+      $('btn-letter').focus({ preventScroll: true });
+      break;
     case 'endingStart':
       clearToasts();
       $('hud').hidden = true;
@@ -496,13 +563,14 @@ function onGameEvent(name, data) {
       $('screen-win').hidden = false;
       input.clear();
       audio.sfx('goal');
-      audio.playMusic('love');
+      if (game.mode === 'tiempo') audio.setLayer(5);
+      else audio.playMusic('love');
       break;
     case 'bigText': {
       audio.sfx('love');
       const el = $('bigtext');
       el.textContent = '';
-      [...(game.mode === 'pipu' ? PT.bigText : TX.bigText)].forEach((ch, i) => {
+      [...(game.mode === 'pipu' ? PT.bigText : game.mode === 'tiempo' ? TT.bigText : TX.bigText)].forEach((ch, i) => {
         const s = document.createElement('span');
         s.textContent = ch;
         s.style.animationDelay = `${i * 0.06}s, ${i * 0.06 + 0.5}s`;
@@ -510,17 +578,51 @@ function onGameEvent(name, data) {
       });
       break;
     }
-    case 'won':
-      $('final-message').textContent = data.mode === 'pipu' ? PT.finalMessage : TX.finalMessage;
-      $('final-note').textContent = data.mode === 'pipu' ? PT.finalNote : TX.finalNote;
+    case 'won': {
+      const calm = data.mode === 'tiempo';
+      const W = data.mode === 'pipu' ? PT : calm ? TT : TX;
+      $('final-message').textContent = W.finalMessage;
+      $('final-note').textContent = W.finalNote;
       $('final-stats').textContent = data.mode === 'pipu'
-        ? `${PT.cluesLabel}: ${data.count} / ${data.total}   ·   ${PT.wrongLabel}: ${data.wrong}`
-        : `${TX.gomitasLabel}: ${data.count} / ${data.total}   ·   ${TX.heartsLabel}: ${data.hearts} / ${data.heartsTotal}`;
+        ? `${PT.hud.evidence}: ${data.count} / ${data.total}   ·   ${PT.hud.wrong}: ${data.wrong}`
+        : calm
+          ? `${TT.piecesLabel}: ${data.count} / ${data.total}   ·   ${TT.dropsLabel}: ${data.hearts} / ${data.heartsTotal}`
+          : `${TX.gomitasLabel}: ${data.count} / ${data.total}   ·   ${TX.heartsLabel}: ${data.hearts} / ${data.heartsTotal}`;
+      // En el nivel 3 no hay "volver a jugar": se puede quedar un rato más o ir al menú.
+      $('btn-replay').hidden = calm;
+      $('btn-stay').hidden = !calm;
       $('win-card').hidden = false;
-      $('btn-replay').focus({ preventScroll: true });
+      $(calm ? 'btn-stay' : 'btn-replay').focus({ preventScroll: true });
       break;
+    }
   }
 }
+
+function maybeTrialToast() {
+  if (trialToast || !game.canAccuse) return;
+  trialToast = true;
+  toast(PT.libreta.trialReady);
+}
+
+$('btn-letter').addEventListener('click', () => {
+  $('screen-letter').hidden = true;
+  audio.sfx('click');
+  game.letterRead();
+});
+
+// «Quedarme un rato más»: vuelve a caminar por el mundo ya con color.
+$('btn-stay').addEventListener('click', () => {
+  if (busy || !game.freeRoam()) return;
+  audio.sfx('click');
+  $('screen-win').hidden = true;
+  $('win-card').hidden = true;
+  $('bigtext').textContent = '';
+  $('hud').hidden = false;
+  input.clear();
+  updateHud(false);
+  setBodyState();
+  document.activeElement?.blur?.();
+});
 
 function setBodyState() {
   document.body.className = document.body.className.replace(/\bstate-\w+/g, '').trim() + ` state-${paused ? 'paused' : game.state}`;
@@ -547,13 +649,17 @@ function beginGame(id = game.mode) {
     prevState = game.state;
     acc = 0;
     buildSlots();
+    buildKeys();
     $('hud').hidden = false;
     $('btn-notes').hidden = id !== 'pipu';
+    $('btn-uv').hidden = id !== 'pipu';
     updateHud(false);
     setBodyState();
     audio.resume();
-    audio.playMusic(id === 'pipu' ? 'mystery' : 'garden');
-    (id === 'pipu' ? PT.intro : TX.intro).forEach(toast);
+    audio.setLayer(0);
+    audio.playMusic(id === 'pipu' ? 'mystery' : id === 'tiempo' ? 'tiempo' : 'garden');
+    (id === 'pipu' ? PT.intro : id === 'tiempo' ? TT.intro : TX.intro).forEach((t) => toast(t));
+    if (id === 'pipu' && !document.body.classList.contains('touch')) toast(PT.introKeys);
     $('fade').classList.remove('on');
     busy = false;
     document.activeElement?.blur?.();
@@ -561,13 +667,16 @@ function beginGame(id = game.mode) {
 }
 
 function hideScreens() {
+  if (libreta.isOpen()) libreta.close();
+  if (escenas.isOpen()) escenas.close();
   paused = false;
-  notesOpen = false;
-  aryaRevealed = false;
+  trialToast = false;
   clearToasts();
   input.clear();
   talkOpen = false;
-  for (const id of ['screen-title', 'screen-pause', 'screen-win', 'screen-notes', 'closeup', 'win-card']) $(id).hidden = true;
+  for (const id of ['screen-title', 'screen-pause', 'screen-win', 'screen-letter', 'closeup', 'win-card']) $(id).hidden = true;
+  $('btn-examine').hidden = true;
+  examineShown = false;
   $('bigtext').textContent = '';
 }
 
@@ -596,7 +705,7 @@ function toMenu() {
 }
 
 function setPaused(p, title = TX.pauseTitle) {
-  if (notesOpen || talkOpen) return;
+  if (talkOpen || caseOpen()) return;
   if (p === paused || (p && game.state !== 'playing') || busy) return;
   paused = p;
   input.clear();
@@ -654,9 +763,9 @@ $('btn-full').addEventListener('click', async () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     input.clear();
-    if (game.state === 'playing') setPaused(true);
-    else audio.suspend();
-  } else if (!paused) {
+    if (game.state === 'playing' && !caseOpen()) setPaused(true);
+    else audio.suspend(); // con la libreta o una escena abierta no se cierra nada
+  } else if (!paused || caseOpen()) {
     audio.resume();
     last = performance.now();
   }
@@ -690,6 +799,7 @@ function frame(now) {
     prevState = game.state;
     setBodyState();
   }
+  updateExamine(false);
   renderer.draw(game);
   syncBubbles();
 }
@@ -701,4 +811,4 @@ requestAnimationFrame(frame);
 $('btn-level1').focus({ preventScroll: true });
 
 // Para depurar y para las pruebas automáticas.
-window.__gomitas = { get game() { return game; }, get level() { return level; }, levels, renderer, input, audio, STEP, isPaused: () => paused };
+window.__gomitas = { get game() { return game; }, get level() { return level; }, levels, renderer, input, audio, libreta, escenas, STEP, isPaused: () => paused };

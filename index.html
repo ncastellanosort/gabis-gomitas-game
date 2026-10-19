@@ -9,6 +9,8 @@
   <title>Gabis Hunger Games</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff4d6d' d='M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="case-libreta.css">
+  <link rel="stylesheet" href="case-escenas.css">
 </head>
 <body class="state-title">
   <div id="app">
@@ -21,6 +23,7 @@
 
       <!-- HUD -->
       <div id="hud" hidden>
+        <div class="hud-col">
         <div class="hud-left panel">
           <div class="hud-row">
             <span id="slots"></span>
@@ -31,8 +34,11 @@
             <span id="mood-text"></span>
           </div>
         </div>
+        <div class="panel keys" id="keys" aria-hidden="true"></div>
+        </div>
         <div class="hud-right">
           <span class="panel hearts" id="hearts-box"><i class="pix-heart"></i><span id="hearts-text">0</span></span>
+          <button class="icon-btn uv" id="btn-uv" aria-label="Linterna UV" aria-pressed="false" hidden><span>UV</span></button>
           <button class="icon-btn notes" id="btn-notes" aria-label="Libreta de la detective" hidden>
             <svg viewBox="0 0 8 8" shape-rendering="crispEdges"><path d="M2 0h5v8H2V7H1V6h1V5H1V4h1V3H1V2h1zM3 2v1h3V2zM3 4v1h3V4z"/></svg>
           </button>
@@ -53,6 +59,9 @@
 
       <div id="toast" class="panel" hidden></div>
 
+      <!-- Examinar la estación cercana (nivel 2): solo se ve junto a una estación -->
+      <button class="btn examine" id="btn-examine" hidden></button>
+
       <!-- Pantalla de inicio -->
       <section class="screen" id="screen-title">
         <h1 class="logo"><canvas class="logo-icon" width="14" height="14"></canvas><span id="title-text">Gabis Hunger Games</span><canvas class="logo-icon" width="14" height="14"></canvas></h1>
@@ -60,6 +69,7 @@
         <div class="levels">
           <button class="btn level" id="btn-level1" data-level="gomitas"><span class="lv-tag"></span><span class="lv-name"></span><span class="lv-desc"></span></button>
           <button class="btn alt level" id="btn-level2" data-level="pipu"><span class="lv-tag"></span><span class="lv-name"></span><span class="lv-desc"></span></button>
+          <button class="btn calm level" id="btn-level3" data-level="tiempo"><span class="lv-tag"></span><span class="lv-name"></span><span class="lv-desc"></span></button>
         </div>
         <p class="hint" id="hint"></p>
         <p class="hint rotate" id="rotate-hint"></p>
@@ -76,23 +86,7 @@
         </div>
       </section>
 
-      <!-- Libreta de la detective (nivel 2) -->
-      <section class="screen dim" id="screen-notes" hidden>
-        <div class="panel card notes-card">
-          <h2 id="notes-title"></h2>
-          <div class="notes-cols">
-            <ul id="clue-list" class="scrolly"></ul>
-            <div class="suspects scrolly">
-              <h3 id="suspects-title"></h3>
-              <div id="suspect-list"></div>
-            </div>
-          </div>
-          <p id="notes-msg" aria-live="polite"></p>
-          <button class="btn" id="btn-notes-close"></button>
-        </div>
-      </section>
-
-      <!-- Primer plano de quien habla (nivel 2) -->
+      <!-- Primer plano de quien habla (nivel 3: el reflejo del lago) -->
       <section class="screen" id="closeup" hidden>
         <div class="cu-stage"><canvas id="cu-face" width="20" height="20"></canvas></div>
         <div class="panel cu-box">
@@ -113,10 +107,25 @@
           </div>
           <div class="win-btns">
             <button class="btn big" id="btn-replay">VOLVER A JUGAR</button>
+            <button class="btn big calm" id="btn-stay" hidden></button>
             <button class="btn alt" id="btn-menu2">MENÚ</button>
           </div>
         </div>
       </section>
+
+      <!-- La carta del mirador (nivel 3) -->
+      <section class="screen dim" id="screen-letter" hidden>
+        <div class="panel card letter scrolly" role="dialog" aria-labelledby="letter-to">
+          <p class="letter-to" id="letter-to"></p>
+          <div class="letter-body" id="letter-body"></div>
+          <p class="letter-sign" id="letter-closing"></p>
+          <p class="letter-sign" id="letter-sign"></p>
+          <button class="btn calm" id="btn-letter"></button>
+        </div>
+      </section>
+
+      <!-- Interfaz del caso (nivel 2): libreta, interrogatorios, laboratorio, juicio... -->
+      <div id="case-ui"></div>
 
       <div id="fade"></div>
     </div>
