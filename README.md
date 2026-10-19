@@ -1,13 +1,31 @@
 # Gabis Hunger Games
 
-Mini videojuego de plataformas en pixel art, con dos niveles:
+Mini videojuego de plataformas en pixel art, con tres niveles:
 
 - **Nivel 1 · Gomitas of Love** (para cuando esté brava). Ella empieza brava, va
   encontrando gomitas por un jardín encantado y con cada una se le va pasando
   el enojo, hasta la escena final.
-- **Nivel 2 · El asesinato de Pipu**. La detective recorre el jardín de noche,
-  con su linterna, reúne 5 pistas, persigue a una sombra misteriosa, lee notas
-  anónimas, interroga a los sospechosos y acusa al culpable desde su libreta. Arya, su perrita, la acompaña en los dos niveles.
+- **Nivel 2 · El asesinato de Pipu**. Un caso en cuatro actos para la
+  investigadora criminal. De noche recorre la escena del crimen, el sendero
+  con lluvia, la casa a oscuras (cocina, lavandería, cuarto y garaje) y el
+  patio. Embala cada evidencia con su placa numerada, usa la linterna UV
+  (rastros, migas y tinta invisible), espolvorea huellas, analiza pruebas al
+  microscopio y descifra notas (César, espejo y un acróstico). También abre
+  una caja fuerte, resuelve un «¿quién miente?» y arma una foto rota. Interroga
+  a los testigos al estilo Ace Attorney (presionar y presentar pruebas) y
+  persigue a una sombra misteriosa. En la libreta ordena la línea de tiempo y
+  arma la teoría del caso. Al final gana el juicio con la jueza Tiana, contra
+  las objeciones de Chif. Hay dos culpables.
+- **Nivel 3 · Un tiempo para mí** (para cuando necesite un respiro). Un camino
+  con niebla, solo para ella. Empieza gris, con una nubecita que le llueve
+  encima, y va recogiendo pedacitos de sí misma (su paleta, un disco de jazz,
+  sus tenis de bailar, sus audífonos, un lienzo en blanco). Con cada uno el
+  mundo recupera el color y la música suma instrumentos. Las nubes grises de
+  pensamientos se deshacen si se queda mucho rato encima; en el lago habla con
+  su reflejo; él solo aparece de lejos, saludando. En el mirador amanece y hay
+  una carta.
+
+Arya, su perrita, la acompaña en los tres niveles.
 
 Sin dependencias: HTML, CSS y JavaScript con Canvas 2D. Los sprites, los efectos
 de sonido y la música se generan desde el código.
@@ -33,9 +51,12 @@ módulos de JavaScript en archivos locales.
 | --- | --- | --- |
 | Moverse | ← → o A / D | Botones ◀ ▶ |
 | Saltar (mantener = salto más alto) | Espacio, W o ↑ | Botón SALTAR |
-| Libreta de la detective (nivel 2) | L o E | Botón de libreta |
-| Interrogar a un sospechoso (nivel 2) o releer lo que dijo alguien | Clic sobre el personaje | Tocar al personaje |
-| Cerrar el primer plano de quien habla (nivel 2) | Enter o Espacio | Tocar la pantalla |
+| Libreta de la detective (nivel 2) | L | Botón de libreta |
+| Linterna UV (nivel 2) | U | Botón UV |
+| Examinar la puerta, la caja fuerte, las huellas o el laboratorio (nivel 2) | E | Botón EXAMINAR (sale al lado de cada uno) |
+| Interrogar a un testigo (nivel 2) o releer lo que dijo alguien | Clic sobre el personaje | Tocar al personaje |
+| Seguir el diálogo (interrogatorios, juicio, reflejo del nivel 3) | Enter o Espacio | Tocar la pantalla |
+| Cerrar la libreta o una escena del caso | Esc | Botón CERRAR |
 | Pausa | P o Esc | Botón de pausa |
 | Silenciar | M | Botón de sonido |
 
@@ -47,7 +68,15 @@ funciona en Android; en iPhone, Safari no lo permite.
 Todo lo que se cambia a menudo está en `src/config.js`:
 
 - `texts.title`, `texts.levels`: el nombre del juego y de cada nivel en el menú.
-- `texts.pipu`: todo el nivel 2 (pistas, coartadas, defensas, escena final).
+- `texts.pipu`: todo el nivel 2. Entre otros: `clues` (evidencias), `witnesses`
+  (declaraciones de cada testigo), `notes` (las notas cifradas), `door` (el
+  acertijo), `lab` (el microscopio), `trial` (el juicio y sus objeciones),
+  `sentence` (la sentencia) y `acts` (los avisos de cada acto).
+  `texts.pipu.safe.code` es la clave de la caja fuerte (2114, la hora del
+  recibo: si la cambias, cambia también el recibo en `clues.recibo`).
+- `texts.tiempo`: todo el nivel 3 (pedacitos, pensamientos, conversación con el
+  reflejo y la carta, en `texts.tiempo.letter`).
+- `tiempo.heavy`: cuánto pesa caminar y saltar en la niebla al principio.
 - `arya`, `chif`, `tiana`, `pipu`: colores de los animales.
 - `texts.finalMessage`: el mensaje final («Gracias por jugar conmigo, mi crespita hermosa»).
 - `texts.bigText`: el texto grande de la escena final.
@@ -61,22 +90,24 @@ Todo lo que se cambia a menudo está en `src/config.js`:
 - `physics`: velocidad, altura de salto, gravedad.
 - `audio`: volumen, música sí/no, empezar en silencio.
 
-Los niveles (plataformas, gomitas, pistas, corazoncitos, honguitos) están en
+Los niveles (plataformas, gomitas, pistas, pedacitos, corazoncitos, honguitos) están en
 `src/levels/`. Si cambias uno, ejecuta `npm test`: comprueba con la física real
-que todas las gomitas, las pistas y la meta siguen siendo alcanzables.
+que todas las gomitas, las pistas, los pedacitos y la meta siguen siendo alcanzables.
 
 ## Estructura
 
 ```
 index.html        estructura de la página y pantallas
 style.css         interfaz, diseño adaptable y controles táctiles
+case-*.css        la libreta y las escenas del caso (nivel 2)
 server.mjs        servidor local mínimo (npm start)
 src/config.js     textos, colores y ajustes personalizables
 src/main.js       arranque, interfaz, estados (inicio, pausa, final)
 src/game.js       lógica: gomitas, emociones, pistas, sospechosos, Arya, finales
+src/case/         nivel 2: caso.js (el expediente: lógica pura), ui-libreta.js y ui-escenas.js (interfaz)
 src/player.js     movimiento, salto, gravedad y colisiones
 src/level.js      base común de los niveles (casillas, decoración)
-src/levels/       menu.js (menú), gomitas.js (nivel 1) y pipu.js (nivel 2)
+src/levels/       menu.js (menú), gomitas.js (nivel 1), pipu.js (nivel 2) y tiempo.js (nivel 3)
 src/sprites.js    pixel art de personajes y objetos
 src/renderer.js   dibujo del mundo, fondos y partículas
 src/audio.js      efectos de sonido y música (Web Audio)
