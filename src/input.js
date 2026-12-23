@@ -3,7 +3,7 @@
 const KEYS = {
   ArrowLeft: 'left', KeyA: 'left',
   ArrowRight: 'right', KeyD: 'right',
-  ArrowUp: 'jump', KeyW: 'jump', Space: 'jump',
+  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump',
 };
 
 export class Input {
@@ -92,7 +92,7 @@ export class Input {
   }
 
   state() {
-    const s = { left: this.keys.has('left'), right: this.keys.has('right'), jump: this.keys.has('jump') };
+    const s = { left: this.keys.has('left'), right: this.keys.has('right'), up: this.keys.has('up'), down: this.keys.has('down'), jump: this.keys.has('jump') || this.keys.has('up') };
     for (const a of this.touch.values()) s[a] = true;
     return s;
   }

@@ -70,6 +70,8 @@
           <button class="btn level" id="btn-level1" data-level="gomitas"><span class="lv-tag"></span><span class="lv-name"></span><span class="lv-desc"></span></button>
           <button class="btn alt level" id="btn-level2" data-level="pipu"><span class="lv-tag"></span><span class="lv-name"></span><span class="lv-desc"></span></button>
           <button class="btn calm level" id="btn-level3" data-level="tiempo"><span class="lv-tag"></span><span class="lv-name"></span><span class="lv-desc"></span></button>
+          <button class="btn sky level" id="btn-level4" data-level="trineo"><span class="lv-tag"></span><span class="lv-name"></span><span class="lv-desc"></span></button>
+          <button class="btn xmas level" id="btn-level5" data-level="barrio"><span class="lv-tag"></span><span class="lv-name"></span><span class="lv-desc"></span></button>
         </div>
         <p class="hint" id="hint"></p>
         <p class="hint rotate" id="rotate-hint"></p>
@@ -116,10 +118,13 @@
       <!-- La carta del mirador (nivel 3) -->
       <section class="screen dim" id="screen-letter" hidden>
         <div class="panel card letter scrolly" role="dialog" aria-labelledby="letter-to">
+          <div class="letter-foto" id="letter-foto" hidden><canvas id="letter-canvas" width="112" height="72" role="img" aria-label="Foto de los dos"></canvas></div>
+          <div class="letter-text scrolly">
           <p class="letter-to" id="letter-to"></p>
           <div class="letter-body" id="letter-body"></div>
           <p class="letter-sign" id="letter-closing"></p>
           <p class="letter-sign" id="letter-sign"></p>
+          </div>
           <button class="btn calm" id="btn-letter"></button>
         </div>
       </section>
@@ -141,6 +146,48 @@
       </div>
     </div>
   </div>
+
+  <!-- Anuncio de los niveles nuevos (hasta que se abra el 5) -->
+  <section class="screen" id="screen-anuncio" role="dialog" aria-modal="true" aria-labelledby="anuncio-titulo" hidden>
+    <div class="anuncio scrolly">
+      <p id="anuncio-alerta"></p>
+      <h2 id="anuncio-titulo"></h2>
+      <p id="anuncio-motivo"></p>
+      <div class="boletas">
+        <div class="boleta" id="boleta-hoy">
+          <span class="sello"></span>
+          <canvas width="18" height="13"></canvas>
+          <div><span class="lv-tag"></span><b></b><span class="nota"></span></div>
+        </div>
+        <div class="boleta" id="boleta-luego">
+          <span class="sello"></span>
+          <canvas width="18" height="13"></canvas>
+          <div><span class="lv-tag"></span><b></b><span class="nota"></span></div>
+        </div>
+      </div>
+      <div class="anuncio-btns">
+        <button class="btn" id="anuncio-jugar"></button>
+        <button class="btn alt" id="anuncio-cerrar"></button>
+      </div>
+      <p id="anuncio-letrica"></p>
+    </div>
+  </section>
+
+  <!-- La tablilla con la contraseña del nivel 5 -->
+  <section class="screen" id="screen-clave" role="dialog" aria-modal="true" aria-labelledby="clave-titulo" hidden>
+    <div class="clave scrolly">
+      <div class="tablilla">
+        <h2 id="clave-titulo"></h2>
+        <div id="clave-versos"></div>
+      </div>
+      <div class="cerrojo">
+        <div id="clave-casillas" aria-live="polite"></div>
+        <p id="clave-mensaje" aria-live="polite"></p>
+        <div id="clave-teclas"></div>
+        <button class="btn alt small" id="clave-volver"></button>
+      </div>
+    </div>
+  </section>
 
   <noscript>Este juego necesita JavaScript.</noscript>
   <script type="module" src="src/main.js"></script>

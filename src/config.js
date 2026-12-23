@@ -3,16 +3,24 @@
 //  Cambia aquí textos, colores y ajustes sin tocar el resto.
 // ============================================================
 
+import nochebuena from './textos/nochebuena.js';
+import barrio from './textos/barrio.js';
+import anuncio from './textos/anuncio.js';
+import trineo from './textos/trineo.js';
+
 export const CONFIG = {
   // ---------- Textos ----------
   texts: {
     title: 'Gabis Hunger Games',
-    subtitle: 'Tres niveles para la crespita más linda',
+    subtitle: 'Cinco niveles para la crespita más linda',
     // Menú de niveles
     levels: {
       gomitas: { tag: 'NIVEL 1', name: 'Gomitas of Love', desc: 'para cuando esté brava' },
       pipu: { tag: 'NIVEL 2', name: 'El asesinato de Pipu', desc: 'un caso para la detective' },
       tiempo: { tag: 'NIVEL 3', name: 'Un tiempo para mí', desc: 'para cuando necesite un respiro' },
+      trineo: { tag: 'NIVEL 4', name: 'El trineo de Arya', desc: 'para cuando quiera volar' },
+      barrio: { tag: 'NIVEL 5', name: 'La Nochebuena de Gabis', desc: 'para cuando todo se vea oscuro' },
+      nochebuena: { tag: 'NIVEL 5', name: 'La Nochebuena de Gabis', desc: 'para cuando todo se vea oscuro' }, // la versión de plataformas (guardada)
     },
     menu: 'MENÚ',
     hintKeyboard: 'Mover: ← → o A / D   ·   Saltar: Espacio, W o ↑',
@@ -721,6 +729,12 @@ export const CONFIG = {
       stay: 'QUEDARME UN RATO MÁS',
     },
 
+    // ---------- Niveles 4 y 5 (Navidad): sus textos están en src/textos/ ----------
+    barrio,
+    anuncio,
+    nochebuena,
+    trineo,
+
     // Interfaz
     gomitasLabel: 'Gomitas',
     heartsLabel: 'Corazoncitos',
@@ -782,6 +796,9 @@ export const CONFIG = {
     coyote: 0.1, // margen para saltar justo después de dejar el borde
     jumpBuffer: 0.12, // margen para pulsar salto justo antes de aterrizar
   },
+
+  // Menú con nieve y gorritos. Cuando pase diciembre: false.
+  menuNavidad: true,
 
   // ---------- Nivel 3 ----------
   tiempo: {

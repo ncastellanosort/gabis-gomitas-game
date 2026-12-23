@@ -3,6 +3,8 @@
 import { TILE, T, GROUND, hash2 } from './level.js';
 import { buildSprites, makeCanvas, houseDoor, platformFurniture, PLATFORM_FURNITURE } from './sprites.js';
 import { REACT_TIME, THOUGHT_HOLD } from './game.js';
+import { DIBUJO } from './navidad/dibujos.js';
+import { hatHer, hatHim, antlersArya, snow } from './navidad/comun.js';
 
 const SKY = ['#8ecbff', '#9ed4ff', '#afdcff', '#c1e5ff', '#d4ecff', '#e6f0ff', '#f6eefc', '#ffe9f3', '#ffdfeb'];
 const SKY_NIGHT = ['#3b3f8f', '#4347a0', '#4c52ae', '#5960bb', '#6a70c6', '#7d82d0', '#9391d8', '#ab9fde', '#c4ade2'];
@@ -28,7 +30,10 @@ export class Renderer {
     this.cv = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.S = buildSprites(config);
+    this.config = config;
+    this.menuNavidad = !!config.menuNavidad;
     this.worlds = {};
+    this.heads = {}; // dónde quedó cada cabeza en este cuadro (para los gorritos)
     this.cache = {}; // casas y puertas pre-dibujadas por nivel
     this.rainDrops = Array.from({ length: 70 }, (_, i) => ({ bx: hash2(i, 51), by: hash2(i, 52), v: 150 + hash2(i, 53) * 70 }));
     this.setLevel(level);
@@ -46,11 +51,13 @@ export class Renderer {
   // Cambia de nivel (la capa del mundo se dibuja una vez y se guarda).
   setLevel(level) {
     this.level = level;
+    this.mod = DIBUJO[level.id] || null; // niveles de Navidad: su propio dibujo
     this.night = level.theme === 'night';
     this.dusk = level.theme === 'dusk';
+    this.snowy = this.dusk && this.menuNavidad; // el menú en diciembre
     this.fog = level.theme === 'fog'; // nivel 3: niebla que va amaneciendo
     this.prepHouse();
-    this.world = this.worlds[level.id] || (this.worlds[level.id] = this.buildWorld());
+    this.world = this.worlds[level.id] || (this.worlds[level.id] = this.mod?.buildWorld ? this.mod.buildWorld(this, level) : this.buildWorld());
     this.thoughtSprites = (level.thoughts || []).map((th) => this.thoughtCanvas(th.c1 - th.c0 + 1));
     this.stars = Array.from({ length: 46 }, (_, i) => ({ x: hash2(i, 31), y: hash2(i, 32) * 0.55, big: hash2(i, 33) > 0.8, ph: hash2(i, 34) * 6 }));
   }
@@ -70,6 +77,10 @@ export class Renderer {
     const inside = (x, pad) => ints.some((it) => x >= it.x0 - pad && x <= it.x1 + pad);
     const decor = lvl.decor || [];
     const back = (d) => d.type === 'tree' || d.type === 'bush';
+    if (this.snowy && !this.snowTrees) {
+      this.snowTrees = this.S.trees.map((s) => this.snowCap(s));
+      this.snowBushes = this.S.bushes.map((s) => this.snowCap(s));
+    }
     this.decorBack = decor.filter((d) => back(d) && !inside(d.x, 24));
     this.decorFront = decor.filter((d) => !back(d) && !inside(d.x, 4));
     this.lamps = this.decorFront.filter((d) => d.type === 'lamp');
@@ -269,6 +280,23 @@ export class Renderer {
   }
 
   // ---------- Capas pre-dibujadas ----------
+  // Copia de un sprite con nieve encima (los primeros píxeles de cada columna).
+  snowCap(src) {
+    const c = makeCanvas(src.width, src.height);
+    const x = c.getContext('2d');
+    x.drawImage(src, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    for (let px = 0; px < c.width; px++) {
+      let y = 0;
+      while (y < c.height && d[(y * c.width + px) * 4 + 3] < 128) y++;
+      if (y > c.height * 0.6) continue;
+      const n = 3 + Math.floor(hash2(px >> 1, 17) * 4);
+      x.fillStyle = '#ffffff'; x.fillRect(px, y, 1, n);
+      x.fillStyle = '#d5e0f7'; x.fillRect(px, y + n, 1, 1);
+    }
+    return c;
+  }
+
   buildHills(base, waves, color, light, withTrees) {
     const H = this.level.height;
     const c = makeCanvas(BG_W, H);
@@ -428,7 +456,10 @@ export class Renderer {
         if (!up) {
           const depth = 4 + [0, 0, 1, 2, 2, 1][wx % 6];
           if (py === 0 && ((!lf && px === 0) || (!rt && px === 15))) continue;
-          if (py === 0) color = '#c9f7b0';
+          if (this.snowy) {
+            if (py < depth) color = '#ffffff';
+            else if (py === depth) color = '#d5e0f7';
+          } else if (py === 0) color = '#c9f7b0';
           else if (py < depth - 1) color = hash2(wx, wy + 9) > 0.9 ? '#a6eca0' : '#86db8f';
           else if (py === depth - 1) color = '#55b877';
           else if (py === depth) color = '#b07558';
@@ -489,6 +520,8 @@ export class Renderer {
     const cx = Math.round(g.cam.x), cy = Math.round(g.cam.y);
     const t = g.time;
     this.g = g; this.cx = cx; this.cy = cy; this.w = w; this.h = h;
+    this.heads = {};
+    if (this.mod?.draw) { this.mod.draw(this, g); return; }
 
     // Cielo en franjas
     const night = this.night;
@@ -547,8 +580,8 @@ export class Renderer {
     for (const d of this.decorBack) {
       const x = d.x - cx;
       if (x < -50 || x > w + 50) continue;
-      if (d.type === 'tree') { const s = this.S.trees[d.variant]; ctx.drawImage(s, x - (s.width >> 1), d.y - cy - s.height + 2); }
-      else if (d.type === 'bush') { const s = this.S.bushes[d.variant]; ctx.drawImage(s, x - (s.width >> 1), d.y - cy - s.height + 2); }
+      if (d.type === 'tree') { const s = (this.snowy ? this.snowTrees : this.S.trees)[d.variant]; ctx.drawImage(s, x - (s.width >> 1), d.y - cy - s.height + 2); }
+      else if (d.type === 'bush') { const s = (this.snowy ? this.snowBushes : this.S.bushes)[d.variant]; ctx.drawImage(s, x - (s.width >> 1), d.y - cy - s.height + 2); }
     }
     this.garland(t);
     this.drawHouses();
@@ -559,6 +592,7 @@ export class Renderer {
     for (const d of this.decorFront) {
       const x = d.x - cx;
       if (x < -20 || x > w + 20) continue;
+      if (this.snowy && (d.type === 'flower' || d.type === 'tuft')) continue;
       if (d.type === 'flower') {
         const f = this.S.flowers[d.variant][Math.sin(t * 1.6 + d.phase) > 0.3 ? 1 : 0];
         ctx.drawImage(f.c, x - 3, d.y - cy - f.h + 1);
@@ -592,7 +626,7 @@ export class Renderer {
     if (lvl.scene) this.crimeScene(lvl.scene);
     this.drawPlacas(g);
     for (const b of this.butterflies) {
-      if (fog && g.color < 0.5) break; // las mariposas vuelven con el color
+      if (this.snowy || (fog && g.color < 0.5)) break; // las mariposas vuelven con el color
       const x = Math.round(b.x + Math.sin(t * 0.7 + b.ph) * 30 - cx);
       if (x < -10 || x > w + 10) continue;
       const y = Math.round(b.y + Math.sin(t * 1.9 + b.ph) * 9 - cy);
@@ -668,8 +702,11 @@ export class Renderer {
     });
     this.drawCase(g);
     this.drawHim(g);
+    if (this.snowy) hatHim(this);
     this.drawArya(g);
+    if (this.snowy) antlersArya(this);
     this.drawHer(g);
+    if (this.snowy) hatHer(this);
     if (g.ending && g.ending.love) {
       const mx = Math.round((g.player.x + g.npc.x) / 2) - cx;
       const up = Math.min(1, (g.ending.t - 3) / 1.2);
@@ -708,6 +745,7 @@ export class Renderer {
     this.talkIcons(g);
     this.drawParticles(g);
 
+    if (this.snowy) { snow(this, t, { n: 60 }); return; }
     // Pétalos flotando (en espacio de pantalla); en el nivel 3 llegan con el color
     const petals = fog ? Math.round(12 * Math.max(0, g.color - 0.3) / 0.7) : 12;
     for (let i = 0; i < petals; i++) {
@@ -989,6 +1027,7 @@ export class Renderer {
     ctx.drawImage(S.torso[torso][k], x, y - 12 + dy);
     const hy = y - 24 + dy + headDy;
     ctx.drawImage(S.head[k], x, hy);
+    if (!o.reflect) this.heads.her = { x, y: hy, w: 16, flip };
     ctx.drawImage((calm ? S.facesTiempo : S.faces)[face][k], x + (flip ? 3 : 5), hy + 6);
     if (face <= 3 && (t + 0.3) % 3.4 < 0.13) ctx.drawImage(S.blink[k], x + (flip ? 3 : 5), hy + 6);
     if (!calm && mood <= 1 && (t % 1.3 < (mood === 0 ? 0.85 : 0.4))) {
@@ -1034,6 +1073,7 @@ export class Renderer {
     ctx.drawImage(S.legs[legs][k], x, top + 20);
     ctx.drawImage(S.torso[torso][k], x, top + 8);
     ctx.drawImage(S.head[k], x, top);
+    this.heads.him = { x, y: top, w: 16, flip };
     if (!n.shadow) ctx.drawImage(S.faces[face][k], x + 4, top + 5);
     // En el caso de Pipu llega con las manos vacías: se comieron el paquete.
     if (g.mode === 'gomitas') ctx.drawImage(this.S.bag[k], x + (flip ? 16 - bag[0] - 9 : bag[0]), top + bag[1]);
@@ -1056,7 +1096,8 @@ export class Renderer {
     if (x < -30 || x > this.w + 30) return;
     const ctx = this.ctx;
     ctx.drawImage(S[frame][flip ? 'f' : 'c'], x, y);
-    if (a.guiltyT > 0 || (a.override && a.override.sit)) {
+    this.heads.arya = { x, y, w: 18, flip };
+    if (a.guiltyT > 0 || (!this.mod && a.override && a.override.sit)) {
       // gotita de "yo no fui"
       const sx = x + (flip ? 3 : 14), sy = y - 1 + (Math.floor(t * 4) % 3);
       ctx.fillStyle = '#8fd3ff'; ctx.fillRect(sx, sy, 1, 2);

@@ -4,11 +4,17 @@ import { CONFIG } from './config.js';
 import { createGomitasLevel } from './levels/gomitas.js';
 import { createPipuLevel } from './levels/pipu.js';
 import { createTiempoLevel } from './levels/tiempo.js';
+import { createNochebuenaLevel } from './levels/nochebuena.js';
+import { createBarrioLevel } from './levels/barrio.js';
+import { createTrineoLevel } from './levels/trineo.js';
 import { createMenuLevel } from './levels/menu.js';
 import { Game, STEP } from './game.js';
 import { Renderer } from './renderer.js';
 import { AudioKit } from './audio.js';
 import { Input } from './input.js';
+import { createAnuncio } from './navidad/anuncio.js';
+import { createClave, falta } from './navidad/clave.js';
+import { foto } from './navidad/fotos.js';
 import { EVIDENCE_IDS } from './case/caso.js';
 import { createLibreta } from './case/ui-libreta.js';
 import { createEscenas } from './case/ui-escenas.js';
@@ -18,7 +24,7 @@ const TX = CONFIG.texts;
 
 const PT = TX.pipu;
 const TT = TX.tiempo;
-const levels = { menu: createMenuLevel(), gomitas: createGomitasLevel(), pipu: createPipuLevel(), tiempo: createTiempoLevel() };
+const levels = { menu: createMenuLevel(), gomitas: createGomitasLevel(), pipu: createPipuLevel(), tiempo: createTiempoLevel(), barrio: createBarrioLevel(), nochebuena: createNochebuenaLevel(), trineo: createTrineoLevel() };
 const stage = $('stage');
 const canvas = $('game');
 const renderer = new Renderer(canvas, levels.menu, CONFIG);
@@ -54,12 +60,31 @@ words.forEach((w, i) => {
   $('title-text').append(s);
 });
 $('subtitle').textContent = TX.subtitle;
+let claveLista = false;
+const clave = createClave({ T: TX.barrio.clave, sfx: (n) => audio.sfx(n) });
 document.querySelectorAll('.btn.level').forEach((b) => {
   const t = TX.levels[b.dataset.level];
   b.querySelector('.lv-tag').textContent = t.tag;
   b.querySelector('.lv-name').textContent = t.name;
   b.querySelector('.lv-desc').textContent = t.desc;
-  b.addEventListener('click', () => beginGame(b.dataset.level));
+  // Mientras esté sellado, la tarjeta del nivel 5 dice cuándo se abre.
+  if (b.id === 'btn-level5') {
+    const aviso = () => {
+      const cerrado = falta(TX.barrio.clave) > 0;
+      b.classList.toggle('cerrado', cerrado);
+      b.querySelector('.lv-desc').textContent = cerrado ? TX.barrio.clave.cerrada.menu : t.desc;
+    };
+    aviso();
+    setInterval(aviso, 1000);
+  }
+  b.addEventListener('click', () => {
+    // El nivel 5 está sellado: pide la contraseña (una vez por visita a la página).
+    if (b.id !== 'btn-level5' || claveLista) { beginGame(b.dataset.level); return; }
+    if (busy) return;
+    audio.unlock();
+    audio.sfx('click');
+    clave.open(() => { claveLista = true; beginGame(b.dataset.level); });
+  });
 });
 $('btn-menu').textContent = TX.menu;
 $('btn-menu2').textContent = TX.menu;
@@ -69,16 +94,22 @@ $('rotate-hint').textContent = TX.rotateHint;
 $('btn-resume').textContent = TX.resume;
 $('btn-restart2').textContent = TX.restart;
 $('btn-replay').textContent = TX.replay;
-$('btn-stay').textContent = TT.stay;
-$('btn-letter').textContent = TT.letter.button;
-$('letter-to').textContent = TT.letter.to;
-$('letter-closing').textContent = TT.letter.closing || '';
-$('letter-sign').textContent = TT.letter.sign;
-$('letter-body').textContent = '';
-for (const p of TT.letter.body) {
-  const el = document.createElement('p');
-  el.textContent = p;
-  $('letter-body').append(el);
+// Llena la hoja con una carta. `L.foto` (opcional) es el dibujo que la acompaña.
+function setLetter(L) {
+  const f = L.foto ? foto(L.foto, renderer.S, CONFIG) : null;
+  $('letter-foto').hidden = !f;
+  $('screen-letter').classList.toggle('con-foto', !!f);
+  if (f) $('letter-canvas').getContext('2d').drawImage(f, 0, 0);
+  $('btn-letter').textContent = L.button;
+  $('letter-to').textContent = L.to;
+  $('letter-closing').textContent = L.closing || '';
+  $('letter-sign').textContent = L.sign || '';
+  $('letter-body').textContent = '';
+  for (const p of L.body) {
+    const el = document.createElement('p');
+    el.textContent = p;
+    $('letter-body').append(el);
+  }
 }
 
 // Gomitas del logo y casillas del HUD
@@ -111,6 +142,7 @@ input.bindPad($('pad-move'));
 input.bindPad($('pad-jump'));
 input.onAction = (a) => {
   if (talkOpen) return; // el primer plano se cierra con Enter o un toque
+  if (letterOpen() && a !== 'mute') { if (a === 'pause') closeLetter(); return; }
   if (a === 'mute') toggleSound();
   else if (caseOpen()) { if (a === 'notes' && libreta.isOpen()) libreta.close(); } // la libreta y las escenas se cierran solas con Escape
   else if (a === 'pause') togglePause();
@@ -130,12 +162,30 @@ $('hint').textContent = TX.hintKeyboard;
 if (window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0) enableTouchUI();
 window.addEventListener('touchstart', enableTouchUI, { once: true, passive: true });
 // Tocar o hacer clic sobre un personaje (o una nota) vuelve a mostrar su texto.
+// En primera persona (nivel 5), arrastrar es mirar y un toque corto es usar lo que hay delante.
+let mirada = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (paused || busy) return;
+  if (game.look) {
+    mirada = { id: e.pointerId, x: e.clientX, x0: e.clientX, t: e.timeStamp };
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* puntero ya liberado */ }
+    return;
+  }
   const r = canvas.getBoundingClientRect();
   const wx = ((e.clientX - r.left) / r.width) * canvas.width + Math.round(game.cam.x);
   const wy = ((e.clientY - r.top) / r.height) * canvas.height + Math.round(game.cam.y);
   game.tapAt(wx, wy);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!mirada || e.pointerId !== mirada.id || paused) return;
+  game.look?.(((e.clientX - mirada.x) / canvas.getBoundingClientRect().width) * 2.8);
+  mirada.x = e.clientX;
+});
+for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, (e) => {
+  if (!mirada || e.pointerId !== mirada.id) return;
+  const toque = type === 'pointerup' && Math.abs(e.clientX - mirada.x0) < 8 && e.timeStamp - mirada.t < 300;
+  mirada = null;
+  if (toque && game.state === 'playing' && !paused && !busy) game.examine();
 });
 // Nada de menús, zoom ni desplazamientos accidentales.
 document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -197,18 +247,20 @@ function updateHud(pop) {
   const S = renderer.S;
   const pipu = game.mode === 'pipu';
   const calm = game.mode === 'tiempo';
+  const MT = game.mod && TX[game.mode]; // textos de un nivel de Navidad
   const kinds = pipu ? slotKinds() : null;
   slots.forEach((c, i) => {
     const item = pipu ? { kind: kinds[i], collected: game.clues.some((x) => x.kind === kinds[i] && x.collected) } : game.gomitas[i];
     const got = item.collected;
-    if (pipu) icon(c, (got ? S.clues : S.clueGhost)[item.kind]);
+    if (MT) icon(c, renderer.mod?.icon?.(renderer, item, got) || (got ? S.gomitas[0] : S.gomitaGhost));
+    else if (pipu) icon(c, (got ? S.clues : S.clueGhost)[item.kind]);
     else if (calm) icon(c, (got ? S.pieces : S.pieceGhost)[item.kind]);
     else icon(c, got ? S.gomitas[item.color] : S.gomitaGhost);
     if (!got) c.classList.remove('got');
     else if (!c.classList.contains('got')) c.classList.add('got');
   });
-  $('gomitas-text').textContent = `${pipu ? PT.hud.evidence : calm ? TT.piecesLabel : TX.gomitasLabel}: ${game.count} / ${game.total}`;
-  $('mood-text').textContent = pipu ? casePhase() : (calm ? TT.moods : TX.moods)[game.mood];
+  $('gomitas-text').textContent = `${MT ? MT.label : pipu ? PT.hud.evidence : calm ? TT.piecesLabel : TX.gomitasLabel}: ${game.count} / ${game.total}`;
+  $('mood-text').textContent = MT ? MT.moods[game.mood] : pipu ? casePhase() : (calm ? TT.moods : TX.moods)[game.mood];
   $('btn-notes').classList.toggle('ready', game.canAccuse);
   $('btn-uv').classList.toggle('on', !!game.uv);
   $('btn-uv').setAttribute('aria-pressed', game.uv ? 'true' : 'false');
@@ -227,8 +279,10 @@ function updateHud(pop) {
 function buildKeys() {
   const box = $('keys');
   box.textContent = '';
-  const C = document.body.classList.contains('touch') ? TX.controlsTouch : TX.controls;
-  const list = [...C.common, ...(game.mode === 'pipu' ? C.pipu : [])];
+  const touch = document.body.classList.contains('touch');
+  const C = touch ? TX.controlsTouch : TX.controls;
+  const common = game.mod && TX[game.mode].controlsOnly ? [] : C.common;
+  const list = [...common, ...(game.mode === 'pipu' ? C.pipu : []), ...((game.mod && TX[game.mode][touch ? 'controlsTouch' : 'controls']) || [])];
   for (const [key, what] of list) {
     const item = document.createElement('span');
     const k = document.createElement('kbd');
@@ -366,7 +420,7 @@ function openCloseup(who) {
     x.drawImage(S.her.head[k], 2, 3);
     x.drawImage(S.her.facesTiempo[r ? 5 : game.mood][k], r ? 5 : 7, 9);
   } else icon(cv, S[who]);
-  $('cu-name').textContent = TT.names[who] || PT.suspects[who === 'him' ? 'nico' : who].name;
+  $('cu-name').textContent = (game.mod && TX[game.mode].names?.[who]) || TT.names[who] || PT.suspects[who === 'him' ? 'nico' : who].name;
   $('cu-text').textContent = b.text;
   $('cu-next').textContent = PT.next;
   paused = true;
@@ -465,7 +519,9 @@ function openStation({ type, surface }) {
 // El botón EXAMINAR solo se ve junto a una estación.
 let examineShown = false;
 function updateExamine(force) {
-  const show = !!game.nearStation && game.state === 'playing' && !paused;
+  const label = game.mod?.actionLabel?.(game);
+  if (label && $('btn-examine').textContent !== label) $('btn-examine').textContent = label;
+  const show = (!!game.nearStation || !!label) && (game.state === 'playing' || !!game.mod?.espera?.(game)) && !paused;
   if (show === examineShown && !force) return;
   examineShown = show;
   $('btn-examine').hidden = !show;
@@ -474,6 +530,8 @@ function updateExamine(force) {
 $('btn-notes').addEventListener('click', openNotes);
 $('btn-uv').addEventListener('click', () => { if (!paused && !busy) game.toggleUv(); });
 $('btn-examine').addEventListener('click', () => { if (!paused && !busy) game.examine(); });
+// Con otro dedo ya apoyado (SALTAR) el navegador no genera el clic: se atiende el toque.
+$('btn-examine').addEventListener('pointerdown', (e) => { if (!e.isPrimary && !paused && !busy) game.examine(); });
 
 // ------------------------------------------------------------
 // Lo que pasa en el juego → sonido e interfaz
@@ -542,18 +600,18 @@ function onGameEvent(name, data) {
       updateHud(true);
       break;
     case 'allPieces':
-      toast(TT.allPieces);
+      toast(game.mod ? TX[game.mode].allPieces : TT.allPieces);
       break;
     case 'thought': case 'mirror':
       audio.sfx(name);
       break;
     case 'letter':
-      // La carta: se abre sola en el mirador y se guarda con el botón.
-      audio.sfx('page');
+      // La carta del final: se abre sola y se guarda con el botón.
       $('bigtext').textContent = '';
-      $('screen-letter').hidden = false;
-      $('screen-letter').querySelector('.letter').scrollTop = 0;
-      $('btn-letter').focus({ preventScroll: true });
+      openLetters(game.mod?.cartas?.(game) || [game.mod ? TX[game.mode].letter : TT.letter]);
+      break;
+    case 'carta': // una carta a mitad del nivel (ventanas del 5)
+      openLetters(data.cartas);
       break;
     case 'endingStart':
       clearToasts();
@@ -564,13 +622,14 @@ function onGameEvent(name, data) {
       input.clear();
       audio.sfx('goal');
       if (game.mode === 'tiempo') audio.setLayer(5);
+      else if (game.mod) { audio.setLayer(9); audio.playMusic(TX[game.mode].musicEnd); }
       else audio.playMusic('love');
       break;
     case 'bigText': {
       audio.sfx('love');
       const el = $('bigtext');
       el.textContent = '';
-      [...(game.mode === 'pipu' ? PT.bigText : game.mode === 'tiempo' ? TT.bigText : TX.bigText)].forEach((ch, i) => {
+      [...(game.mod ? TX[game.mode].bigText : game.mode === 'pipu' ? PT.bigText : game.mode === 'tiempo' ? TT.bigText : TX.bigText)].forEach((ch, i) => {
         const s = document.createElement('span');
         s.textContent = ch;
         s.style.animationDelay = `${i * 0.06}s, ${i * 0.06 + 0.5}s`;
@@ -580,21 +639,32 @@ function onGameEvent(name, data) {
     }
     case 'won': {
       const calm = data.mode === 'tiempo';
-      const W = data.mode === 'pipu' ? PT : calm ? TT : TX;
+      const MT = game.mod && TX[game.mode];
+      const canStay = calm || !!MT?.stay;
+      const W = MT ? MT : data.mode === 'pipu' ? PT : calm ? TT : TX;
       $('final-message').textContent = W.finalMessage;
       $('final-note').textContent = W.finalNote;
-      $('final-stats').textContent = data.mode === 'pipu'
+      $('final-stats').textContent = MT
+        ? `${MT.label}: ${data.count} / ${data.total}   ·   ${MT.heartsLabel}: ${data.hearts} / ${data.heartsTotal}`
+        : data.mode === 'pipu'
         ? `${PT.hud.evidence}: ${data.count} / ${data.total}   ·   ${PT.hud.wrong}: ${data.wrong}`
         : calm
           ? `${TT.piecesLabel}: ${data.count} / ${data.total}   ·   ${TT.dropsLabel}: ${data.hearts} / ${data.heartsTotal}`
           : `${TX.gomitasLabel}: ${data.count} / ${data.total}   ·   ${TX.heartsLabel}: ${data.hearts} / ${data.heartsTotal}`;
       // En el nivel 3 no hay "volver a jugar": se puede quedar un rato más o ir al menú.
-      $('btn-replay').hidden = calm;
-      $('btn-stay').hidden = !calm;
+      $('btn-replay').hidden = canStay;
+      $('btn-stay').hidden = !canStay;
       $('win-card').hidden = false;
-      $(calm ? 'btn-stay' : 'btn-replay').focus({ preventScroll: true });
+      $(canStay ? 'btn-stay' : 'btn-replay').focus({ preventScroll: true });
       break;
     }
+    default:
+      // Niveles de Navidad: { toast: texto } muestra un aviso; el nombre suena si tiene efecto.
+      if (game.mod) {
+        audio.sfx(name);
+        if (data?.toast) toast(data.toast);
+        updateHud(false);
+      }
   }
 }
 
@@ -603,12 +673,6 @@ function maybeTrialToast() {
   trialToast = true;
   toast(PT.libreta.trialReady);
 }
-
-$('btn-letter').addEventListener('click', () => {
-  $('screen-letter').hidden = true;
-  audio.sfx('click');
-  game.letterRead();
-});
 
 // «Quedarme un rato más»: vuelve a caminar por el mundo ya con color.
 $('btn-stay').addEventListener('click', () => {
@@ -623,6 +687,54 @@ $('btn-stay').addEventListener('click', () => {
   setBodyState();
   document.activeElement?.blur?.();
 });
+
+// ------------------------------------------------------------
+// Cartas: una o varias seguidas. A mitad del nivel el juego queda en pausa;
+// en la escena final, al cerrar la última sigue el cartel de cierre.
+// ------------------------------------------------------------
+let letters = [];
+let letterAt = 0;
+const letterOpen = () => !$('screen-letter').hidden;
+function openLetters(list) {
+  if (!list.length || letterOpen()) return;
+  letters = [...list];
+  if (game.state === 'playing') {
+    paused = true;
+    input.clear();
+    setBodyState();
+  }
+  $('screen-letter').hidden = false;
+  showLetter();
+}
+function showLetter() {
+  audio.sfx('page');
+  setLetter(letters.shift());
+  letterAt = performance.now();
+  const el = $('screen-letter').querySelector('.letter');
+  el.classList.remove('abre');
+  void el.offsetWidth; // reinicia la animación de abrir
+  el.classList.add('abre');
+  el.scrollTop = 0;
+  $('letter-foto').nextElementSibling.scrollTop = 0;
+  $('btn-letter').focus({ preventScroll: true });
+}
+function closeLetter() {
+  // Un margen para que la tecla o el toque con que venía saltando no la cierre.
+  if (!letterOpen() || busy || performance.now() - letterAt < 700) return;
+  audio.sfx('click');
+  if (letters.length) { showLetter(); return; }
+  $('screen-letter').hidden = true;
+  if (game.state === 'playing') {
+    paused = false;
+    input.clear();
+    last = performance.now();
+    setBodyState();
+    document.activeElement?.blur?.();
+  } else game.letterRead();
+}
+$('btn-letter').addEventListener('click', closeLetter);
+// Dejar apretado Espacio no pasa las cartas de largo.
+$('btn-letter').addEventListener('keydown', (e) => { if (e.repeat) e.preventDefault(); });
 
 function setBodyState() {
   document.body.className = document.body.className.replace(/\bstate-\w+/g, '').trim() + ` state-${paused ? 'paused' : game.state}`;
@@ -646,8 +758,15 @@ function beginGame(id = game.mode) {
     renderer.setLevel(level);
     game.setView(canvas.width, canvas.height);
     game.start();
+    $('btn-stay').textContent = (game.mod ? TX[id].stay : TT.stay) || '';
+    $('btn-examine').textContent = PT.hud.examine;
     prevState = game.state;
     acc = 0;
+    // El botón grande del teléfono: saltar, o caminar si es en primera persona.
+    const grande = document.querySelector('.tbtn.jump');
+    grande.dataset.action = game.look ? 'up' : 'jump';
+    grande.querySelector('span').textContent = game.look ? TX[id].jumpLabel : 'SALTAR';
+    grande.setAttribute('aria-label', game.look ? 'Caminar' : 'Saltar');
     buildSlots();
     buildKeys();
     $('hud').hidden = false;
@@ -657,8 +776,8 @@ function beginGame(id = game.mode) {
     setBodyState();
     audio.resume();
     audio.setLayer(0);
-    audio.playMusic(id === 'pipu' ? 'mystery' : id === 'tiempo' ? 'tiempo' : 'garden');
-    (id === 'pipu' ? PT.intro : id === 'tiempo' ? TT.intro : TX.intro).forEach((t) => toast(t));
+    audio.playMusic(game.mod ? TX[id].music : id === 'pipu' ? 'mystery' : id === 'tiempo' ? 'tiempo' : 'garden');
+    (game.mod ? TX[id].intro : id === 'pipu' ? PT.intro : id === 'tiempo' ? TT.intro : TX.intro).forEach((t) => toast(t));
     if (id === 'pipu' && !document.body.classList.contains('touch')) toast(PT.introKeys);
     $('fade').classList.remove('on');
     busy = false;
@@ -672,6 +791,7 @@ function hideScreens() {
   paused = false;
   trialToast = false;
   clearToasts();
+  letters = [];
   input.clear();
   talkOpen = false;
   for (const id of ['screen-title', 'screen-pause', 'screen-win', 'screen-letter', 'closeup', 'win-card']) $(id).hidden = true;
@@ -705,7 +825,7 @@ function toMenu() {
 }
 
 function setPaused(p, title = TX.pauseTitle) {
-  if (talkOpen || caseOpen()) return;
+  if (talkOpen || caseOpen() || letterOpen()) return;
   if (p === paused || (p && game.state !== 'playing') || busy) return;
   paused = p;
   input.clear();
@@ -763,9 +883,9 @@ $('btn-full').addEventListener('click', async () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     input.clear();
-    if (game.state === 'playing' && !caseOpen()) setPaused(true);
+    if (game.state === 'playing' && !caseOpen() && !letterOpen()) setPaused(true);
     else audio.suspend(); // con la libreta o una escena abierta no se cierra nada
-  } else if (!paused || caseOpen()) {
+  } else if (!paused || caseOpen() || letterOpen()) {
     audio.resume();
     last = performance.now();
   }
@@ -800,6 +920,8 @@ function frame(now) {
     setBodyState();
   }
   updateExamine(false);
+  // Nivel 4: si ella vuela por detrás del contador, se vuelve translúcido.
+  $('hud').classList.toggle('behind', game.mode === 'trineo' && game.state === 'playing' && game.player.y < 76);
   renderer.draw(game);
   syncBubbles();
 }
@@ -809,6 +931,15 @@ resize();
 drawPortrait();
 requestAnimationFrame(frame);
 $('btn-level1').focus({ preventScroll: true });
+
+// Promoción de los niveles nuevos, apenas entra a la página.
+createAnuncio({
+  T: TX.anuncio,
+  clave: TX.barrio.clave,
+  sprites: { hoy: renderer.S.arya.sit, luego: renderer.S.envelope },
+  onJugar: () => beginGame('trineo'),
+  onCerrar: () => $('btn-level1').focus({ preventScroll: true }),
+}).open();
 
 // Para depurar y para las pruebas automáticas.
 window.__gomitas = { get game() { return game; }, get level() { return level; }, levels, renderer, input, audio, libreta, escenas, STEP, isPaused: () => paused };

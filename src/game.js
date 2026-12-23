@@ -5,6 +5,7 @@
 
 import { Player, HEIGHT, HALF_W } from './player.js';
 import { CaseFile } from './case/caso.js';
+import { MODS } from './navidad/index.js';
 
 export const STEP = 1 / 120; // paso fijo de simulación
 export const REACT_TIME = 0.8;
@@ -21,6 +22,7 @@ export class Game {
     this.level = level;
     this.emit = emit;
     this.mode = level.id; // 'gomitas' | 'pipu' | 'tiempo' | 'menu'
+    this.mod = MODS[level.id] || null; // niveles de Navidad: reglas en src/navidad/
     this.view = { w: 320, h: 180 };
     this.player = new Player(level, config.physics);
     this.reset();
@@ -91,6 +93,7 @@ export class Game {
     this.missingCd = 0;
     this.fxT = 0;
     this.cam = { x: 0, y: 0 };
+    this.mod?.reset?.(this);
     this.updateCamera(1, true);
   }
 
@@ -134,21 +137,25 @@ export class Game {
         this.respawnT -= dt;
         if (this.respawnT <= 0) this.respawn();
       } else {
-        pl.update(dt, input);
+        if (this.mod?.play) this.mod.play(this, dt, input);
+        else pl.update(dt, input);
         this.handlePlayerEvents();
         this.checkPickups();
         this.checkFall();
-        if (this.mode === 'gomitas') this.checkGoal();
+        if (this.mod) this.mod.check?.(this);
+        else if (this.mode === 'gomitas') this.checkGoal();
         else if (this.mode === 'tiempo') this.checkMirador();
         else this.checkClues();
       }
       if (this.state === 'playing') {
-        if (this.mode === 'gomitas') this.updateNpc(dt);
+        if (this.mod) this.mod.update?.(this, dt);
+        else if (this.mode === 'gomitas') this.updateNpc(dt);
         else if (this.mode === 'tiempo') this.updateTiempo(dt);
         else this.updateCase(dt);
       }
     } else if (this.state === 'ending' || this.state === 'won') {
-      if (this.mode === 'gomitas') this.updateEnding(dt);
+      if (this.mod) this.mod.ending?.(this, dt);
+      else if (this.mode === 'gomitas') this.updateEnding(dt);
       else if (this.mode === 'tiempo') this.updateTiempoEnding(dt);
       else this.updateCaseEnding(dt);
     } else {
@@ -164,8 +171,10 @@ export class Game {
       this.color += (Math.max(dawn, this.count / this.total) - this.color) * k;
       this.sun += (this.color * 0.75 + dawn * 0.25 - this.sun) * k;
     }
-    this.updateArya(dt);
-    this.updateMoodFx(dt);
+    this.mod?.always?.(this, dt);
+    if (!this.mod?.arya?.(this, dt)) this.updateArya(dt);
+    if (this.mod) this.mod.fx?.(this, dt);
+    else this.updateMoodFx(dt);
     this.updateParticles(dt);
     for (const who in this.bubbles) {
       const b = this.bubbles[who];
@@ -221,12 +230,21 @@ export class Game {
     this.count++;
     const calm = this.mode === 'tiempo';
     const T = this.config.texts;
-    const nMoods = (calm ? T.tiempo.moods : T.moods).length;
+    const nMoods = (this.mod ? T[this.mode].moods : calm ? T.tiempo.moods : T.moods).length;
     this.mood = Math.min(nMoods - 1, Math.round((this.count / this.total) * (nMoods - 1)));
     this.player.reactT = REACT_TIME;
     this.burst('spark', g.x, g.y, 16, { color: PAINT[g.color % PAINT.length], speed: 95 });
     this.burst('spark', g.x, g.y, 8, { color: '#ffffff', speed: 60 });
     this.arya.hopT = 0.7;
+    if (this.mod) {
+      this.player.p = this.physicsFor(this.mood);
+      const say = T[this.mode].pieces[g.kind]?.say;
+      if (say) this.say('her', say, 3.8);
+      this.mod.collect?.(this, g);
+      this.emit('piece', { count: this.count, total: this.total, mood: this.mood, kind: g.kind });
+      if (this.count === this.total) this.emit('allPieces');
+      return;
+    }
     if (calm) {
       this.player.p = this.physicsFor(this.mood); // ya no pesa tanto caminar
       this.burst('spark', g.x, g.y, 10, { color: PAINT[(g.color + 2) % PAINT.length], speed: 70 });
@@ -246,6 +264,7 @@ export class Game {
   // Física según el ánimo: en el nivel 3, sin pedacitos pesa caminar y saltar.
   physicsFor(mood) {
     const base = this.config.physics;
+    if (this.mod) return this.mod.physics?.(this, mood) || base;
     const h = this.mode === 'tiempo' && this.config.tiempo?.heavy?.[mood];
     if (!h) return base;
     this.heavyCache = this.heavyCache || {};
@@ -577,16 +596,21 @@ export class Game {
   // Al cerrar la carta aparece el final (main.js la muestra).
   letterRead() {
     const e = this.ending;
-    if (this.mode !== 'tiempo' || this.state !== 'ending' || !e || !e.letter || e.read) return false;
+    if ((this.mode !== 'tiempo' && !this.mod) || this.state !== 'ending' || !e || !e.letter || e.read) return false;
     e.read = true;
+    if (this.mod?.despedida?.(this)) return true; // el nivel dice algo más y luego llama a finish()
+    return this.finish();
+  }
+
+  finish() {
     this.state = 'won';
-    this.emit('won', { mode: 'tiempo', count: this.count, total: this.total, hearts: this.heartCount, heartsTotal: this.hearts.length });
+    this.emit('won', { mode: this.mode, count: this.count, total: this.total, hearts: this.heartCount, heartsTotal: this.hearts.length });
     return true;
   }
 
   // «Quedarme un rato más»: vuelve a caminar libre por el mundo ya con color.
   freeRoam() {
-    if (this.mode !== 'tiempo' || this.state !== 'won') return false;
+    if ((this.mode !== 'tiempo' && !this.mod) || this.state !== 'won') return false;
     this.free = true;
     this.state = 'playing';
     this.arya.override = null;
@@ -701,6 +725,7 @@ export class Game {
 
   // Examinar la estación cercana (tecla E o botón): main.js abre la escena.
   examine() {
+    if (this.mod) return (this.state === 'playing' || !!this.mod.espera?.(this)) && !!this.mod.action?.(this);
     if (this.mode !== 'pipu' || this.state !== 'playing' || !this.nearStation) return false;
     const st = this.level.stations.find((s) => s.id === this.nearStation);
     this.emit('station', { id: st.id, type: st.type, surface: st.surface });
@@ -723,6 +748,8 @@ export class Game {
 
   // Dónde está la cabeza de cada personaje (para los globos de diálogo).
   speakerPos(who) {
+    const own = this.mod?.speaker?.(this, who);
+    if (own) return own;
     if (who === 'her') return { x: this.player.x, y: this.player.y - 31 };
     if (who === 'him') return { x: this.npc.x, y: this.npc.y - 37 };
     if (who === 'arya') return { x: this.arya.x + this.arya.facing * 4, y: this.arya.y - 19 };
@@ -1058,7 +1085,9 @@ export class Game {
     let tx;
     let ty = pl.y - 20 - h * 0.56;
     const endCam = this.ending && !this.free;
-    if (lvl.focusX) tx = lvl.focusX - w / 2;
+    const own = this.mod?.camera?.(this);
+    if (own) { tx = own.x; ty = own.y; }
+    else if (lvl.focusX) tx = lvl.focusX - w / 2;
     else if (this.mode === 'tiempo') tx = (endCam ? pl.x + 34 : pl.x + pl.facing * 22) - w / 2; // al final mira hacia el amanecer
     else if (this.mode === 'pipu') tx = (this.ending ? (pl.x + lvl.bed.x + 24) / 2 : pl.x + pl.facing * 22) - w / 2;
     else if (this.state === 'title' || this.ending) tx = (pl.x + this.npc.x) / 2 - w / 2;
@@ -1067,7 +1096,8 @@ export class Game {
     // En las escenas finales la cámara baja un poco: los personajes quedan
     // más arriba y el cartel final no los tapa.
     const maxY = Math.max(0, lvl.height - h) + (endCam ? 28 : 0);
-    if (endCam) ty = maxY;
+    if (endCam && !own) ty = maxY;
+    if (lvl.focusX) ty = maxY - 26; // menú: el elenco queda por debajo de las tarjetas
     ty = Math.max(0, Math.min(maxY, ty));
     if (snap) {
       this.cam.x = tx;

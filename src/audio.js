@@ -1,6 +1,13 @@
 // Sonido 100 % generado con Web Audio: efectos y dos melodías originales.
 // El audio solo arranca tras una interacción (botón JUGAR), como exigen los navegadores.
 
+import { songs as SONGS_4, sfx as SFX_4 } from './navidad/trineo-sonido.js';
+import { songs as SONGS_5, sfx as SFX_5 } from './navidad/nochebuena-sonido.js';
+import { sfx as SFX_5B } from './navidad/barrio-sonido.js';
+
+const EXTRA_SONGS = { ...SONGS_4, ...SONGS_5 };
+const EXTRA_SFX = { ...SFX_4, ...SFX_5, ...SFX_5B };
+
 const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 function freq(name) {
   const m = /^([A-G])(#?)(\d)$/.exec(name);
@@ -63,6 +70,7 @@ const SONGS = {
       ] },
     ],
   },
+  ...EXTRA_SONGS,
   love: {
     bpm: 80,
     lead: { wave: 'triangle', vol: 1, bars: [
@@ -178,6 +186,7 @@ export class AudioKit {
   // ---------- Efectos ----------
   sfx(name) {
     if (!this.ctx || this.ctx.state !== 'running') return;
+    if (EXTRA_SFX[name]) { EXTRA_SFX[name](this); return; }
     switch (name) {
       case 'jump': this.tone(300, 620, 0.13, { vol: 0.22 }); break;
       case 'land': this.noise(0.07, { vol: 0.25, f0: 500, f1: 120 }); this.tone(130, 70, 0.07, { wave: 'sine', vol: 0.3 }); break;
