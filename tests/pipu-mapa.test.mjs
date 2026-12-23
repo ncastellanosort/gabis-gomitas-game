@@ -6,56 +6,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
 import { TILE, T, GROUND } from '../src/level.js';
-import { createPipuLevel, PIPU_ZONES } from '../src/levels/pipu.js';
+import { createPipuLevel } from '../src/levels/pipu.js';
 import { createGomitasLevel } from '../src/levels/gomitas.js';
 import { createTiempoLevel } from '../src/levels/tiempo.js';
 import { createMenuLevel } from '../src/levels/menu.js';
 import { Player } from '../src/player.js';
 import { STEP } from '../src/game.js';
-import { search, snap, touches } from './solver.mjs';
-
-const P = CONFIG.physics;
-const G = GROUND * TILE;
-const px = (c) => c * TILE + TILE / 2;
-const zoneX = (name) => [PIPU_ZONES[name][0] * TILE, (PIPU_ZONES[name][1] + 1) * TILE];
-const inZone = (x, name) => { const [a, b] = zoneX(name); return x >= a && x < b; };
-
-// ---- Objetivos para el buscador de rutas ----
-const stand = (x, y, r = 10) => (p) => Math.abs(p.x - x) < r && p.onGround && Math.abs(p.y - y) < 1;
-const still = (x, y, r = 12) => (p) => stand(x, y, r)(p) && Math.abs(p.vx) < 1 && !p.jumpHeld;
-const clueT = (c, name = c.kind + (c.piece != null ? ` ${c.piece}` : '')) => ({ name, x: c.x, test: touches(c) });
-const at = (name, x, y, r) => ({ name, x, test: stand(x, y, r) });
-
-// Recorre los objetivos en orden desde un estado, con búsquedas acotadas por tramo.
-function route(level, from, targets) {
-  let state = from;
-  const legs = [];
-  for (const t of targets) {
-    const x0 = state[0];
-    const t0 = Date.now();
-    const res = search(level, P, state, t.test, { minX: Math.min(x0, t.x) - 220, maxX: Math.max(x0, t.x) + 220 });
-    if (!res) return { ok: false, failed: t.name, legs };
-    legs.push({ name: t.name, s: res.inputs.length * STEP, ms: Date.now() - t0 });
-    state = res.end;
-  }
-  return { ok: true, legs, end: state };
-}
-const startState = (level, x, y) => { const p = new Player(level, P); p.reset(x, y); return snap(p); };
-const log = (r) => console.log('   ', r.legs.map((l) => `${l.name} ${l.s.toFixed(1)}s`).join(' · '));
-
-function build(doorOpen) {
-  const L = createPipuLevel();
-  L.doorGate = () => !doorOpen; // true = cerrada (sólida)
-  return L;
-}
-
-const ref = createPipuLevel();
-const byKind = (L, kind, piece) => L.clues.find((c) => c.kind === kind && (piece == null || c.piece === piece));
-const station = (L, id) => L.stations.find((s) => s.id === id);
-
-// Puntos del sendero con la bifurcación
-const FORK = { x: px(139), y: G }; // antes de la escalerita
-const WALL_TOP = { x: px(162), y: 7 * TILE }; // camino de arriba, encima de la pared del callejón
+import { search, touches } from './solver.mjs';
+import { P, G, px, zoneX, inZone, still, clueT, at, route, startState, log, build, ref, byKind, station, FORK, WALL_TOP } from './pipu-ruta.mjs';
 
 // ======================================================================
 // Integridad de datos
@@ -281,58 +239,4 @@ test('pipu: el callejón es sin salida (solo se sale volviendo a la bifurcación
   const up = (p) => p.onGround && p.y <= 8 * TILE;
   assert.equal(search(L, P, from, up, { minX: 147 * TILE, maxX: 175 * TILE }), null);
   assert.equal(search(L, P, from, (p) => p.x > 161 * TILE, { minX: 147 * TILE, maxX: 175 * TILE }), null, 'la pared cierra el callejón');
-});
-
-// ======================================================================
-// Con la puerta abierta: la casa, la camita y volver hasta el inicio
-// ======================================================================
-test('pipu: puerta abierta, se alcanza todo (dentro y fuera) y se vuelve al inicio', { timeout: 900000 }, () => {
-  const L = build(true);
-  const c = (k, p) => clueT(byKind(L, k, p));
-  const st = (id) => at(`estación ${id}`, station(L, id).x, G);
-  const s = L.suspects;
-  const papers = L.papers;
-  const last = L.shadowSpots.at(-1);
-  const r = route(L, startState(L, station(L, 'door').x, G), [
-    c('reloj'),
-    st('safe'),
-    c('pluma'),
-    st('print-caja'),
-    st('print-ventana'),
-    c('relleno'),
-    c('foto', 3),
-    st('lab'),
-    c('migas'),
-    at('camita', L.bed.x - 24, L.bed.y, 14),
-    // De vuelta, pasando por todo
-    st('lab'),
-    c('foto', 3),
-    c('relleno'),
-    st('print-ventana'),
-    st('print-caja'),
-    st('safe'),
-    c('reloj'),
-    st('door'),
-    at('nota 2', papers[2].x, papers[2].y),
-    c('recibo'),
-    at('sombra', last.x, last.y),
-    at('camino de arriba', WALL_TOP.x, WALL_TOP.y),
-    at('bifurcación', FORK.x, FORK.y),
-    c('foto', 2),
-    at('bifurcación 2', FORK.x - 32, FORK.y),
-    c('envoltorio'),
-    at('nota 1', papers[1].x, papers[1].y),
-    c('babas'),
-    at('tiana', s.tiana.x, s.tiana.y),
-    c('foto', 1),
-    at('nota 0', papers[0].x, papers[0].y),
-    c('foto', 0),
-    at('chif', s.chif.x, s.chif.y),
-    c('huellas'),
-    c('pelos'),
-    at('cariñosito', s.carino.x, s.carino.y),
-    at('inicio', L.start.x, L.start.y),
-  ]);
-  log(r);
-  assert.ok(r.ok, `tramo imposible: ${r.failed}`);
 });
