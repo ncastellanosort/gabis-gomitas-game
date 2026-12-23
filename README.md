@@ -1,6 +1,6 @@
 # Gabis Hunger Games
 
-Mini videojuego de plataformas en pixel art, con tres niveles:
+Mini videojuego de plataformas en pixel art, con cinco niveles:
 
 - **Nivel 1 · Gomitas of Love** (para cuando esté brava). Ella empieza brava, va
   encontrando gomitas por un jardín encantado y con cada una se le va pasando
@@ -24,8 +24,27 @@ Mini videojuego de plataformas en pixel art, con tres niveles:
   pensamientos se deshacen si se queda mucho rato encima; en el lago habla con
   su reflejo; él solo aparece de lejos, saludando. En el mirador amanece y hay
   una carta.
+- **Nivel 4 · El trineo de Arya** (para cuando quiera volar). Arya hace de reno
+  y Gabis reparte regalos por las chimeneas: tejados, tormenta de nieve y
+  aurora. Nadie pierde: si un regalo no cae, la casa vuelve a aparecer. Al final
+  queda un regalo sin nombre.
+- **Nivel 5 · La Nochebuena de Gabis** (para cuando todo se vea oscuro). En
+  **primera persona**: se fue la luz del barrio y ella lo recorre con su farolito.
+  Las bolas están en una caja de su casa, los buñuelos se encuentran por el olor,
+  Pipu cambia la natilla por su bufanda, Chif tiene al Niño Dios enredado entre las
+  luces y el cable misterioso lleva a la estrella. Arya va adelante mostrando el
+  camino. Con cada cosa se prende una zona y el villancico suma instrumentos. En
+  cuatro cuadros hay cartas con foto; las que no encuentre salen en el final,
+  antes de la última. Al final él le pide cerrar los ojos y la pantalla queda a
+  oscuras hasta que toque el botón: es el momento de darle el regalo en persona.
 
-Arya, su perrita, la acompaña en los tres niveles.
+El nivel 5 está sellado con una tablilla babilónica: las iniciales de los versos,
+con el alfabeto al revés (Atbash), dan la contraseña. Se cambia en `clave`, dentro
+de `src/textos/barrio.js`. Antes de la fecha de `clave.desde` (24 de diciembre de
+2026, 5 pm de Colombia) no deja entrar: solo muestra la cuenta regresiva. Para
+probarlo antes, pon ahí una fecha pasada y luego devuélvela.
+
+Arya, su perrita, la acompaña en los cinco niveles.
 
 Sin dependencias: HTML, CSS y JavaScript con Canvas 2D. Los sprites, los efectos
 de sonido y la música se generan desde el código.
@@ -55,6 +74,10 @@ módulos de JavaScript en archivos locales.
 | Linterna UV (nivel 2) | U | Botón UV |
 | Examinar la puerta, la caja fuerte, las huellas o el laboratorio (nivel 2) | E | Botón EXAMINAR (sale al lado de cada uno) |
 | Interrogar a un testigo (nivel 2) o releer lo que dijo alguien | Clic sobre el personaje | Tocar al personaje |
+| Caminar y girar (nivel 5) | W / S y ← → (o A / D); también arrastrar para mirar | CAMINAR y ◀ ▶; arrastrar para mirar |
+| Coger, abrir o hablar (nivel 5) | E, Espacio o clic | Botón amarillo o tocar la pantalla |
+| Volar (nivel 4) | Espacio sostenido sube, ← → frena o acelera | SALTAR sostenido, ◀ ▶ |
+| Soltar un regalo (nivel 4) | E o clic en el cielo | Botón SOLTAR REGALO o tocar el cielo |
 | Seguir el diálogo (interrogatorios, juicio, reflejo del nivel 3) | Enter o Espacio | Tocar la pantalla |
 | Cerrar la libreta o una escena del caso | Esc | Botón CERRAR |
 | Pausa | P o Esc | Botón de pausa |
@@ -76,6 +99,16 @@ Todo lo que se cambia a menudo está en `src/config.js`:
   recibo: si la cambias, cambia también el recibo en `clues.recibo`).
 - `texts.tiempo`: todo el nivel 3 (pedacitos, pensamientos, conversación con el
   reflejo y la carta, en `texts.tiempo.letter`).
+- `src/textos/trineo.js` (nivel 4), `src/textos/barrio.js` (diálogos del nivel 5) y
+  `src/textos/nochebuena.js` (las cartas del 5): `recuerdos` son las de los cuadros, `letter` la
+  del final y `fotos` los colores del vestido y del buso en los dibujos (las fotos
+  están en `src/navidad/fotos.js`). En el 4, la carta marcada como BORRADOR está
+  para cambiarla.
+- La versión de plataformas del nivel 5 quedó guardada: para volver a ella, en
+  `index.html` cambia `data-level="barrio"` por `data-level="nochebuena"`.
+- `src/textos/anuncio.js`: la promoción que sale al entrar a la página hasta que se
+  abre el nivel 5 (`activo: false` para quitarla).
+- `menuNavidad`: nieve y gorritos en el menú (`false` para quitarlos en enero).
 - `tiempo.heavy`: cuánto pesa caminar y saltar en la niebla al principio.
 - `arya`, `chif`, `tiana`, `pipu`: colores de los animales.
 - `texts.finalMessage`: el mensaje final («Gracias por jugar conmigo, mi crespita hermosa»).
@@ -105,14 +138,17 @@ src/config.js     textos, colores y ajustes personalizables
 src/main.js       arranque, interfaz, estados (inicio, pausa, final)
 src/game.js       lógica: gomitas, emociones, pistas, sospechosos, Arya, finales
 src/case/         nivel 2: caso.js (el expediente: lógica pura), ui-libreta.js y ui-escenas.js (interfaz)
+src/navidad/      niveles 4 y 5: reglas (-logica), dibujo (-dibujo) y sonido (-sonido)
+src/textos/       textos de los niveles 4 y 5
 src/player.js     movimiento, salto, gravedad y colisiones
 src/level.js      base común de los niveles (casillas, decoración)
-src/levels/       menu.js (menú), gomitas.js (nivel 1), pipu.js (nivel 2) y tiempo.js (nivel 3)
+src/levels/       menu.js (menú), gomitas.js (nivel 1), pipu.js (nivel 2), tiempo.js (nivel 3),
+                  trineo.js (nivel 4), barrio.js (nivel 5) y nochebuena.js (su versión de plataformas)
 src/sprites.js    pixel art de personajes y objetos
 src/renderer.js   dibujo del mundo, fondos y partículas
 src/audio.js      efectos de sonido y música (Web Audio)
 src/input.js      teclado y controles táctiles
-tests/            pruebas de lógica (npm test)
+tests/            pruebas de lógica, un archivo por nivel (npm test las corre en paralelo)
 ```
 
 ## Publicarlo gratis
