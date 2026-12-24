@@ -71,14 +71,6 @@ function corazon(ctx, x, y, e, cadena) {
   }
   CORAZON.forEach((fila, Y) => [...fila].forEach((c, X) => { if (COLOR[c]) r(COLOR[c], X, Y); }));
 }
-// Lo que dice la tapa, como en la caja de verdad.
-const MARCA = [
-  '#.#.###.#.#.#.#..#.#.###',
-  '#.#.#...#.#.#.##.#.#.#..',
-  '##..##..#.#.#.#.##...###',
-  '#.#.#...#.#.#.#..#.....#',
-  '#.#.###..#..#.#..#...###',
-];
 const pulso = (r) => (r.late < 0.12 || (r.late > 0.26 && r.late < 0.38) ? 1 : 0); // tun-tun, a la par del sonido
 
 // Antes de los párpados: la cajita en las manos de él, y el corazón cuando sale.
@@ -99,7 +91,6 @@ export function dibujaCajita(R, r, t) {
   b('#4d3514', -13, 6, 26, 8); b('#b98f4e', -12, 7, 24, 6); b('#d3ab69', -12, 7, 24, 1); b('#96703a', -12, 12, 24, 1);
   if (!abre) {
     b('#08070a', -14, -7, 28, 14); b('#1e1c21', -13, -3, 26, 9); b('#3b3840', -13, -6, 26, 3);
-    MARCA.forEach((fila, Y) => [...fila].forEach((c, X) => { if (c === '#') b(Y < 2 ? '#ffe08a' : '#e0ab45', X - 12, Y - 1, 1, 1); }));
     if (salta) b('#fff6c9', -13, 6, 26, 1); // la luz que se escapa con cada latido
   }
 
