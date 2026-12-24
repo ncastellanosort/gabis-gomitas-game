@@ -1,5 +1,6 @@
 // Reglas del nivel 5 en primera persona (ver los ganchos en index.js). Sin DOM.
 // Las posiciones van en casillas del mapa (src/levels/barrio.js); a = hacia dónde mira.
+import { boton, esperando, nuevoRegalo, pasoRegalo, tocar } from './barrio-regalo.js';
 import { MACIZAS, ADENTRO, zonaDe } from '../levels/barrio.js';
 
 export const OJO = 0.5; // altura de los ojos, en casillas
@@ -129,9 +130,9 @@ function cercano(g) {
   if (!op.length && s.arya.sit) pon(s.arya, 1.05, A.arya, () => { s.arya.mimo = 1.4; g.say('arya', TX(g).aryaMimo, 1.6); corazones(g, s.arya, 0.35, 5); g.emit('bark'); });
   return op.sort((a, b) => a.d - b.d)[0];
 }
-export const actionLabel = (g) => (espera(g) ? TX(g).regalo.boton : g.state === 'playing' ? cercano(g)?.label || '' : '');
+export const actionLabel = (g) => (espera(g) ? boton(g.ending.regalo, TX(g).regalo) : g.state === 'playing' ? cercano(g)?.label || '' : '');
 export function action(g) {
-  if (espera(g)) { g.ending.regalo.abre = true; return true; }
+  if (espera(g)) { tocar(g, g.ending.regalo); return true; }
   const c = g.state === 'playing' && cercano(g);
   if (!c) return false;
   c.fn();
@@ -439,7 +440,7 @@ export function lugar(g, adelante, lado) {
 export function ending(g, dt) {
   const e = g.ending, s = g.fp, T = TX(g).final, ar = g.level.uno('A');
   e.t += dt;
-  if (e.regalo) regalo(g, dt);
+  if (e.regalo && pasoRegalo(g, e.regalo, TX(g).regalo, dt)) { e.regalo = null; g.finish(); return; }
   const at = (t, clave, fn) => { if (e.t >= t && !e.done[clave]) { e.done[clave] = true; fn(); } };
   const entre = (t0, t1) => suave(Math.max(0, Math.min(1, (e.t - t0) / (t1 - t0))));
 
@@ -495,24 +496,13 @@ export function ending(g, dt) {
     }
   }
 }
-// El regalo de verdad: se lo anuncia, ella cierra los ojos y el juego espera a oscuras.
+// El regalo de verdad: la cajita y el corazón de oro (las fases están en barrio-regalo.js).
 export function despedida(g) {
-  g.ending.regalo = { t: 0, n: 0, ojos: 0, abre: false }; // ojos: 0 abiertos, 1 cerrados
+  g.ending.regalo = nuevoRegalo();
   g.bubbles = {};
   return true;
 }
-export const espera = (g) => { const r = g.state === 'ending' && g.ending?.regalo; return !!r && r.ojos >= 1 && r.t > 14 && !r.abre; };
-function regalo(g, dt) {
-  const r = g.ending.regalo, dice = TX(g).regalo.dice;
-  r.t += dt;
-  if (r.abre) {
-    r.ojos = Math.max(0, r.ojos - dt / 1.4);
-    if (r.ojos === 0) { g.ending.regalo = null; g.finish(); }
-    return;
-  }
-  if (r.n < dice.length && r.t >= [0.8, 4.6, 8][r.n]) { g.say('him', dice[r.n], [3.6, 3.2, 3.6][r.n]); r.n++; }
-  if (r.t > 9.6) r.ojos = Math.min(1, r.ojos + dt / 2.4);
-}
+export const espera = (g) => { const r = g.state === 'ending' && g.ending?.regalo; return !!r && esperando(r); };
 // La estrella sube desde sus manos hasta la punta del árbol.
 export const PUNTA = 3.28;
 export function posEstrella(g) {

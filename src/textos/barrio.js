@@ -3,15 +3,18 @@
 import N from './nochebuena.js';
 
 export default {
-  // La contraseña para entrar. Si cambias la palabra, cambia los versos: sus iniciales,
+  // La tablilla de la entrada. Si cambias la palabra, cambia los versos: sus iniciales,
   // con el alfabeto al revés (A↔Z, B↔Y...), deben dar la palabra (npm test lo revisa).
   clave: {
-    // Antes de esta fecha no se puede entrar (-05:00 = hora de Colombia).
-    desde: '2026-12-24T17:00:00-05:00',
+    // Lo primero que se pide: la contraseña secreta que escribe Nicolás cuando ya esté con ella.
+    // Da igual con mayúsculas, tildes o espacios. Después aparece el acertijo.
     cerrada: {
-      menu: 'se abre el 24 a las 5 pm',
-      versos: ['Por orden del rey, esta tablilla permanece sellada.', 'Se abrirá el 24 de diciembre, a las 5 de la tarde.', 'Ni un minuto antes, mi reina.'],
-      falta: 'Faltan',
+      secreta: 'FELIZNAVIDADGABIS',
+      menu: 'se abre con una contraseña secreta',
+      versos: ['Por orden del rey, esta tablilla permanece sellada.', 'Solo él conoce la contraseña secreta.', 'La escribirá cuando esté a tu lado, mi reina.'],
+      pide: 'Contraseña secreta',
+      entrar: 'ENTRAR',
+      mal: 'Esa no es. El sello sigue cerrado...',
     },
     palabra: 'OJOS',
     titulo: 'El decreto del rey',
@@ -85,15 +88,19 @@ export default {
   falta: N.falta,
   y: N.y,
   final: { ...N.final, pone: 'A ver... la estrella va arriba del todo.', llama: 'Amor... date la vuelta.' },
-  // Al cerrar la última carta: él lo dice, la pantalla se oscurece y espera (es el momento
-  // de darle el regalo en persona). Sigue cuando ella toca el botón.
+  // Al cerrar la última carta: el regalo de verdad (una cajita con una cadena y un corazón de oro).
+  // Los dos botones los toca Nicolás; el juego espera lo que haga falta.
   regalo: {
-    dice: ['Pero amor, ¡falta tu regalo en la vida real!', 'Ahorita solo somos figuritas...', 'Cierra los ojos.'],
-    boton: 'ABRIR LOS OJOS',
+    dice: ['Pero amor, ¡falta tu regalo en la vida real!', 'Ahorita solo somos figuritas...', 'Cierra los ojos y estira las manos.'],
+    boton: 'YA TIENE LA CAJITA', // a oscuras: se la entregas, tocas y le dices que abra los ojos
+    cajita: ['Mira... yo también tengo una cajita.', 'La mía es de pixeles. La tuya es de verdad.', 'Abre la tuya primero.'],
+    boton2: 'YA LA ABRIÓ', // cuando ya vio la cadena: ahí se abre la del juego
+    corazon: ['Este es mi corazón.', 'Aquí adentro solo eran pixeles...', '...así que lo saqué del juego para dártelo.'],
+    musica: 'nochebuena',
   },
   bigText: 'FELIZ NAVIDAD',
   finalMessage: N.finalMessage,
-  finalNote: N.finalNote,
+  finalNote: 'Ahora mi corazón lo llevas tú.',
   stay: N.stay,
   jumpLabel: 'CAMINAR',
   controlsOnly: true,

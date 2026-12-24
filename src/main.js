@@ -13,7 +13,7 @@ import { Renderer } from './renderer.js';
 import { AudioKit } from './audio.js';
 import { Input } from './input.js';
 import { createAnuncio } from './navidad/anuncio.js';
-import { createClave, falta } from './navidad/clave.js';
+import { createClave } from './navidad/clave.js';
 import { foto } from './navidad/fotos.js';
 import { EVIDENCE_IDS } from './case/caso.js';
 import { createLibreta } from './case/ui-libreta.js';
@@ -67,10 +67,10 @@ document.querySelectorAll('.btn.level').forEach((b) => {
   b.querySelector('.lv-tag').textContent = t.tag;
   b.querySelector('.lv-name').textContent = t.name;
   b.querySelector('.lv-desc').textContent = t.desc;
-  // Mientras esté sellado, la tarjeta del nivel 5 dice cuándo se abre.
+  // Mientras esté sellado, la tarjeta del nivel 5 dice cómo se abre.
   if (b.id === 'btn-level5') {
     const aviso = () => {
-      const cerrado = falta(TX.barrio.clave) > 0;
+      const cerrado = clave.sellada;
       b.classList.toggle('cerrado', cerrado);
       b.querySelector('.lv-desc').textContent = cerrado ? TX.barrio.clave.cerrada.menu : t.desc;
     };
@@ -78,7 +78,7 @@ document.querySelectorAll('.btn.level').forEach((b) => {
     setInterval(aviso, 1000);
   }
   b.addEventListener('click', () => {
-    // El nivel 5 está sellado: pide la contraseña (una vez por visita a la página).
+    // El nivel 5 está sellado: pide la contraseña secreta y luego el acertijo (una vez por visita).
     if (b.id !== 'btn-level5' || claveLista) { beginGame(b.dataset.level); return; }
     if (busy) return;
     audio.unlock();
@@ -610,6 +610,9 @@ function onGameEvent(name, data) {
       $('bigtext').textContent = '';
       openLetters(game.mod?.cartas?.(game) || [game.mod ? TX[game.mode].letter : TT.letter]);
       break;
+    case 'musica': // el nivel cambia la música, o la apaga (cual: null)
+      if (data.cual) audio.playMusic(data.cual); else audio.stopMusic();
+      break;
     case 'carta': // una carta a mitad del nivel (ventanas del 5)
       openLetters(data.cartas);
       break;
@@ -935,7 +938,6 @@ $('btn-level1').focus({ preventScroll: true });
 // Promoción de los niveles nuevos, apenas entra a la página.
 createAnuncio({
   T: TX.anuncio,
-  clave: TX.barrio.clave,
   sprites: { hoy: renderer.S.arya.sit, luego: renderer.S.envelope },
   onJugar: () => beginGame('trineo'),
   onCerrar: () => $('btn-level1').focus({ preventScroll: true }),

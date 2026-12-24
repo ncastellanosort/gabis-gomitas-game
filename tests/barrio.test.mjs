@@ -103,17 +103,33 @@ test('una partida completa: las 5 cosas, las 4 cartas, el final y el paseo', () 
   assert.deepEqual(g.mod.cartas(g), [T.letter], 'las cartas ya leídas no se repiten');
   assert.ok(Math.abs(hacia(s, s.him)) < 0.05, 'termina mirándolo a él');
   assert.ok(g.letterRead());
-  // Falta el regalo de verdad: lo dice, cierra los ojos y espera lo que haga falta
+  // Falta el regalo de verdad: cierra los ojos y espera a que él le entregue la cajita
   assert.equal(cuantos('won'), 0);
-  const dicho = new Set();
-  for (let i = 0; i < 13 / STEP; i++) { g.step(STEP, NADA); if (g.bubbles.him) dicho.add(g.bubbles.him.text); }
-  assert.deepEqual([...dicho], T.regalo.dice);
+  const oye = (seg) => { const d = new Set(); for (let i = 0; i < seg / STEP; i++) { g.step(STEP, NADA); if (g.bubbles.him) d.add(g.bubbles.him.text); } return [...d]; };
+  const R = T.regalo;
+  assert.deepEqual(oye(13), R.dice);
   assert.ok(!g.examine(), 'el botón no sale antes de tiempo');
   esperar(g, 300);
-  assert.equal(g.fp && g.ending.regalo.ojos, 1);
+  assert.equal(g.ending.regalo.ojos, 1);
   assert.equal(cuantos('won'), 0, 'espera a oscuras');
-  assert.equal(g.mod.actionLabel(g), T.regalo.boton);
+  assert.equal(ev.filter((e) => e.name === 'musica').at(-1).data.cual, null, 'a oscuras se apaga la música');
+  assert.ok(cuantos('latido') > 200);
+  assert.equal(g.mod.actionLabel(g), R.boton);
   assert.ok(g.examine());
+  assert.ok(!g.examine(), 'un doble toque no se salta nada');
+  // La cajita del juego espera cerrada a que ella abra la de verdad
+  assert.deepEqual(oye(11.5), R.cajita);
+  assert.equal(g.ending.regalo.ojos, 0);
+  assert.ok(!g.mod.espera(g) || g.mod.actionLabel(g) === R.boton2);
+  esperar(g, 300);
+  assert.equal(cuantos('cajita'), 0, 'espera a que ella abra la suya');
+  assert.ok(g.bubbles.him, 'la instrucción sigue a la vista mientras espera');
+  assert.equal(g.mod.actionLabel(g), R.boton2);
+  assert.ok(g.examine());
+  assert.deepEqual(oye(13), R.corazon);
+  assert.equal(cuantos('corazonOro'), 1);
+  assert.equal(ev.filter((e) => e.name === 'musica').at(-1).data.cual, R.musica, 'vuelve la música');
+  assert.equal(cuantos('won'), 0);
   esperar(g, 2);
   assert.equal(cuantos('won'), 1);
   assert.equal(ev.at(-1).name, 'won');

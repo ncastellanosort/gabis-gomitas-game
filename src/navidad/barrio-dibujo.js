@@ -4,6 +4,7 @@ import { hash2 } from '../level.js';
 import { makeCanvas } from '../sprites.js';
 import { zonaDe } from '../levels/barrio.js';
 import { snow, LIGHTS } from './comun.js';
+import { dibujaCajita, dibujaLatido } from './barrio-regalo.js';
 import { arte } from './nochebuena-arte.js';
 import { texturas, tex, rgb, esMaciza, ALTOS, PX, PISO, CIELO_W, CIELO_H } from './barrio-arte.js';
 import { OJO, focal, horizonte, proyectar, posEstrella, tiene, lugar, tramo, ang } from './barrio-logica.js';
@@ -261,7 +262,9 @@ export function draw(R, g) {
 
   if (!'_=X'.includes(L.en(s.x, s.y))) snow({ ctx: R.ctx, w, h, cx: s.a * 260, cy: -s.pitch * 120 }, t, { n: 60 });
   manos(R, g, A);
-  if (g.ending?.regalo?.ojos > 0) parpados(R, g.ending.regalo.ojos);
+  const reg = g.ending?.regalo;
+  if (reg) dibujaCajita(R, reg, t);
+  if (reg?.ojos > 0) { parpados(R, reg.ojos); dibujaLatido(R, reg); }
 }
 
 // Los párpados bajan (con un par de parpadeos) hasta dejar todo oscuro.

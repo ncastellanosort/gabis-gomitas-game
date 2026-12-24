@@ -147,7 +147,7 @@
     </div>
   </div>
 
-  <!-- Anuncio de los niveles nuevos (hasta que se abra el 5) -->
+  <!-- Anuncio de los niveles nuevos -->
   <section class="screen" id="screen-anuncio" role="dialog" aria-modal="true" aria-labelledby="anuncio-titulo" hidden>
     <div class="anuncio scrolly">
       <p id="anuncio-alerta"></p>
@@ -183,6 +183,10 @@
       <div class="cerrojo">
         <div id="clave-casillas" aria-live="polite"></div>
         <p id="clave-mensaje" aria-live="polite"></p>
+        <form id="clave-secreta">
+          <input id="clave-campo" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+          <button class="btn small" id="clave-entrar"></button>
+        </form>
         <div id="clave-teclas"></div>
         <button class="btn alt small" id="clave-volver"></button>
       </div>

@@ -36,13 +36,17 @@ Mini videojuego de plataformas en pixel art, con cinco niveles:
   camino. Con cada cosa se prende una zona y el villancico suma instrumentos. En
   cuatro cuadros hay cartas con foto; las que no encuentre salen en el final,
   antes de la última. Al final él le pide cerrar los ojos y la pantalla queda a
-  oscuras hasta que toque el botón: es el momento de darle el regalo en persona.
+  oscuras, con un latido: es el momento de entregarle la cajita en persona. Con el
+  primer botón (YA TIENE LA CAJITA) vuelve la imagen y él muestra una cajita igual,
+  que espera cerrada. Con el segundo (YA LA ABRIÓ) sale de ella un corazón de oro
+  que se va por debajo de la pantalla, hacia ella. Los textos están en `regalo`,
+  dentro de `src/textos/barrio.js`.
 
-El nivel 5 está sellado con una tablilla babilónica: las iniciales de los versos,
-con el alfabeto al revés (Atbash), dan la contraseña. Se cambia en `clave`, dentro
-de `src/textos/barrio.js`. Antes de la fecha de `clave.desde` (24 de diciembre de
-2026, 5 pm de Colombia) no deja entrar: solo muestra la cuenta regresiva. Para
-probarlo antes, pon ahí una fecha pasada y luego devuélvela.
+El nivel 5 está sellado con una tablilla babilónica. Primero pide una contraseña
+secreta, que escribe Nicolás cuando ya esté con ella (`clave.cerrada.secreta`, en
+`src/textos/barrio.js`). Al abrirse el sello aparece el acertijo: las iniciales de
+los versos, con el alfabeto al revés (Atbash), dan la palabra para entrar
+(`clave.palabra`). Al recargar la página se vuelve a sellar.
 
 Arya, su perrita, la acompaña en los cinco niveles.
 

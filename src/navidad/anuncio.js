@@ -1,12 +1,9 @@
 // Anuncio de los niveles nuevos al entrar a la página.
-import { cuenta, falta } from './clave.js';
 
-export function createAnuncio({ T, clave, sprites, onJugar, onCerrar }) {
+export function createAnuncio({ T, sprites, onJugar, onCerrar }) {
   const $ = (id) => document.getElementById(id);
   const caja = $('screen-anuncio');
-  let reloj = null;
   const cerrar = () => {
-    clearInterval(reloj);
     caja.hidden = true;
     $('screen-title').inert = false;
   };
@@ -21,7 +18,7 @@ export function createAnuncio({ T, clave, sprites, onJugar, onCerrar }) {
   };
   return {
     open() {
-      if (!T.activo || !falta(clave)) return false;
+      if (!T.activo) return false;
       $('anuncio-alerta').textContent = T.alerta;
       $('anuncio-titulo').textContent = T.titulo;
       $('anuncio-motivo').textContent = T.motivo;
@@ -30,13 +27,6 @@ export function createAnuncio({ T, clave, sprites, onJugar, onCerrar }) {
       $('anuncio-cerrar').textContent = T.cerrar;
       boleta($('boleta-hoy'), T.hoy, sprites.hoy);
       boleta($('boleta-luego'), T.luego, sprites.luego);
-      const tic = () => {
-        const ms = falta(clave);
-        if (!ms) { cerrar(); onCerrar(); return; } // ya se abrió: el anuncio sobra
-        $('boleta-luego').querySelector('.nota').textContent = `${T.luego.nota} ${cuenta(ms)}`;
-      };
-      tic();
-      reloj = setInterval(tic, 500);
       $('anuncio-jugar').onclick = () => { cerrar(); onJugar(); };
       $('anuncio-cerrar').onclick = () => { cerrar(); onCerrar(); };
       caja.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar(); onCerrar(); } };

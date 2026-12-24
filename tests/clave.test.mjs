@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
-import { atbash, cuenta, falta, iniciales, normal } from '../src/navidad/clave.js';
+import { abreSello, atbash, iniciales, normal } from '../src/navidad/clave.js';
 
 test('las iniciales de los versos, con el alfabeto de cabeza, dan la contraseña', () => {
   const T = CONFIG.texts.barrio.clave;
@@ -14,12 +14,11 @@ test('las iniciales de los versos, con el alfabeto de cabeza, dan la contraseña
   for (const t of [T.titulo, ...T.versos, T.pista, T.vacio, ...T.mal]) assert.ok(!/ojos/i.test(t), t);
 });
 
-test('sellado hasta el 24 de diciembre a las 5 pm de Colombia', () => {
-  const T = CONFIG.texts.barrio.clave, hora = Date.UTC(2026, 11, 24, 22); // 17:00 en Colombia
-  assert.equal(falta(T, hora - 1000), 1000);
-  assert.equal(falta(T, hora), 0);
-  assert.equal(falta(T, hora + 1e9), 0);
-  assert.equal(cuenta(1000), '00:00:01');
-  assert.equal(cuenta((86400 + 3600 * 2 + 65) * 1000), '1 día y 02:01:05');
-  assert.equal(cuenta(2 * 86400 * 1000), '2 días y 00:00:00');
+test('el sello solo se abre con la contraseña secreta', () => {
+  const T = CONFIG.texts.barrio.clave;
+  for (const t of ['FELIZNAVIDADGABIS', 'feliznavidadgabis', ' Feliz Navidad, Gabis ']) assert.ok(abreSello(T, t), t);
+  for (const t of ['', 'FELIZNAVIDAD', 'OJOS', 'FELIZNAVIDADGABI']) assert.ok(!abreSello(T, t), t);
+  // Lo que se ve en pantalla no la delata
+  const { secreta, ...visible } = T.cerrada;
+  for (const t of Object.values(visible).flat()) assert.ok(!normal(t).includes(normal(secreta)), t);
 });
